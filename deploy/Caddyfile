@@ -32,7 +32,7 @@
 		format filter {
 			wrap json
 			fields {
-				uri regexp (/hooks/|/track/)[^ ]+ ${1}hidden
+				uri regexp (/hooks/|/track/)\S+ ${1}hidden
 				request>headers>Authorization delete
 				request>headers>Cookie delete
 			}
