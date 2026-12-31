@@ -15,7 +15,7 @@ class PlatformTest extends TestCase
     {
         $this->company();
         $this->warehouse();
-        $this->testCourier();
+        $this->addTestCourier();
         $svc = collect($this->get_('courier-services')->json('data'))->keyBy('name');
         $this->post_('allocation-rules', ['name' => 'COD by air', 'priority' => 1, 'conditions' => ['field' => 'order.payment_method', 'op' => 'eq', 'value' => 'cod'], 'strategy' => 'fixed', 'courier_service_ids' => [$svc['Test Air']['id']]])->assertCreated();
         $this->post_('allocation-rules', ['name' => 'Cheap', 'priority' => 2, 'conditions' => [], 'strategy' => 'cheapest'])->assertCreated();

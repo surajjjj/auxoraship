@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { api, useGet, type Row } from "@/lib/api";
+import { day, label, money, time } from "@/lib/format";
+import { Button, Card, Chip, Form, Load, Note, TestTag, form, type Field } from "@/ui/kit";
+import { Logo } from "@/ui/logo";
+
+const Box = ({ title, sub, children, under }: { title: string; sub?: string; children: ReactNode; under?: ReactNode }) => <div><Logo href="/login" /><section className="card"><h1>{title}</h1><p className="sub">{sub}</p>{children}</section>{under && <p className="under">{under}</p>}</div>;
+const next = (q: { get: (k: string) => string | null }) => { const n = q.get("next") ?? ""; return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/overview"; };
+const PASSWORD: Field = { name: "password", label: "New password", type: "password", required: true, help: "At least 10 characters, with letters and numbers." };
+const go = (r: Row, to: string) => location.assign(r.next === "choose_company" ? "/companies?next=" + encodeURIComponent(to) : to);
+
+export function Login() {
+  const q = useSearchParams();
+  const conf = useGet("/panel/config");
+  const [mfa, setMfa] = useState(false);
+  const to = next(q);
+  if (mfa) return <Box title="Two-step sign-in" sub="Enter the code from your authenticator app, or one of your recovery codes." under={<Button kind="link" onClick={() => setMfa(false)}>Back</Button>}>
+    <Form key="mfa" fields={[{ name: "code", label: "Code", required: true }]} button="Continue" submit={(v) => api("/panel/login/mfa", "POST", v)} onDone={(r) => go(r, to)} /></Box>;
+  return <Box title="Sign in" sub="Use your Auxoraship account." under={conf.data?.signup_enabled && <>New here? <Link href="/register">Create a company account</Link></>}>
+    {q.get("reset") && <Note t="ok">Your password is changed. Sign in with it.</Note>}
+    <Form key="login" fields={[{ name: "email", label: "Email", type: "email", required: true }, { name: "password", label: "Password", type: "password", required: true }]} button="Sign in" submit={(v) => api("/panel/login", "POST", v)} onDone={(r) => r.next === "mfa" ? setMfa(true) : go(r, to)} />
+    <p className="under"><Link href="/forgot">Forgot your password?</Link></p>
+  </Box>;
+}
+
+export function Register() {
+  return <Box title="Create your company account" sub="You can connect stores and couriers after this step." under={<>Already have an account? <Link href="/login">Sign in</Link></>}>
+    <Form fields={[{ name: "company", label: "Company name", required: true }, { name: "full_name", label: "Your name", required: true }, { name: "email", label: "Email", type: "email", required: true }, { name: "phone", label: "Phone" }, { ...PASSWORD, label: "Password" }]} button="Create account" submit={(v) => api("/panel/register", "POST", v)} onDone={() => location.assign("/overview")} />
+  </Box>;
+}
+
+export function Forgot() {
+  const conf = useGet("/panel/config");
+  const [sent, set] = useState(false);
+  return <Box title="Forgot your password?" sub="We send a link that works for a short time." under={<Link href="/login">Back to sign in</Link>}>
+    {conf.data && !conf.data.email_connected && <Note t="warn">Email is not set up on this server yet, so the link cannot be sent. Ask the administrator for help.</Note>}
+    {sent ? <Note t="ok">If this email has an account, the link is on its way.</Note> : <Form fields={[{ name: "email", label: "Email", type: "email", required: true }]} button="Send the link" submit={(v) => api("/panel/forgot-password", "POST", v)} onDone={() => set(true)} />}
+  </Box>;
+}
+
+export function Reset() {
+  const q = useSearchParams();
+  return <Box title="Choose a new password"><Form fields={[PASSWORD]} button="Change password" submit={(v) => api("/panel/reset-password", "POST", { ...v, token: q.get("token"), email: q.get("email") })} onDone={() => location.assign("/login?reset=1")} /></Box>;
+}
+
+export function Invite() {
+  const { token } = useParams<{ token: string }>();
+  const i = useGet(`/panel/invites/${token}`);
+  return <Box title="Join your team" sub={i.data ? `${i.data.company} invited ${i.data.email}.` : undefined}>
+    <Load of={i}>{(d) => <Form fields={d.has_account ? [{ name: "password", label: "Your Auxoraship password", type: "password", required: true }] : [{ name: "full_name", label: "Your name", required: true }, { ...PASSWORD, label: "Choose a password" }]} button="Join" submit={(v) => api("/panel/invites/accept", "POST", { ...v, token })} onDone={(r) => r.next === "login" ? location.assign("/login") : location.assign("/overview")} />}</Load>
+  </Box>;
+}
+
+export function Companies() {
+  const q = useSearchParams();
+  const c = useGet("/panel/companies");
+  return <Box title="Choose a company" under={<Link href="/login">Sign in with another account</Link>}>
+    <Load of={c}>{(d) => <div className="rows">{d.data.map((x: Row) => <Button key={x.id} onClick={async () => { await api("/panel/companies/switch", "POST", { id: x.id }); location.assign(next(q)); }}>{x.name}</Button>)}{!d.data.length && <p className="muted">You are not a member of any company.</p>}</div>}</Load>
+  </Box>;
+}
+
+/** The page a buyer sees. It never shows the full address or phone number. */
+export function PublicTrack() {
+  const { token } = useParams<{ token: string }>();
+  const t = useGet(`/public/track/${token}`, 120000);
+  const ask = (d: Row) => form({
+    title: "What should the courier do?", button: "Send",
+    fields: [{ name: "action", label: "Choose", type: "select", required: true, options: [["reattempt", "Deliver again on the next working day"], ["reschedule", "Deliver on another day"], ["update_address", "Correct my address"], ["update_phone", "Change my phone number"]] },
+      { name: "reschedule_on", label: "Day", type: "date", required: true, show: (v) => v.action === "reschedule" }, { name: "address.line1", label: "House, street and area", required: true, show: (v) => v.action === "update_address", help: `The city stays ${d.city}.` }, { name: "address.landmark", label: "Landmark", show: (v) => v.action === "update_address" },
+      { name: "phone", label: "New phone number", required: true, show: (v) => v.action === "update_phone" }, { name: "note", label: "Note for the courier" }],
+    submit: (v) => api(`/public/track/${token}/ask`, "POST", v), done: "Your request is sent to the shop",
+  });
+  return <div className="track"><Load of={t}>{(d) => <>
+    <Card><p className="muted">{d.shop}</p><h1>Order {d.order_number} <TestTag on={d.is_test} /></h1>
+      <p style={{ margin: "10px 0" }}><Chip s={d.status} /></p>
+      <p>{d.delivered_at ? <>Delivered on {time(d.delivered_at)}.</> : d.promised_delivery_on ? <>Expected by <b>{day(d.promised_delivery_on)}</b>.</> : null} {d.courier && <>{d.courier}, AWB <span className="mono">{d.awb}</span>.</>}</p>
+      {d.cod_amount_minor > 0 && !d.delivered_at && <p>Keep <b>{money(d.cod_amount_minor)}</b> ready for the courier.</p>}
+      {d.ask && (d.ask.waiting ? <Note>The shop has your request and will pass it to the courier.</Note> : <div style={{ marginTop: 12 }}><Note t="warn">The courier could not deliver: {label(d.ask.reason).toLowerCase()}.</Note><Button kind="main" onClick={() => ask(d)}>Tell us what to do</Button></div>)}
+    </Card>
+    <Card title="Progress">{d.events.length ? <ul className="line">{d.events.map((e: Row, i: number) => <li key={i}><b>{label(e.canonical_status)}</b>{e.location && <div>{e.location}</div>}<small>{time(e.occurred_at)}</small></li>)}</ul> : <p className="muted">The courier has not scanned the parcel yet.</p>}</Card>
+    {(d.support?.support_email || d.support?.support_phone) && <p className="under">Need help? {d.support.support_phone} {d.support.support_email}</p>}
+  </>}</Load></div>;
+}

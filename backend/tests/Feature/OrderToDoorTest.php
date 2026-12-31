@@ -14,7 +14,7 @@ class OrderToDoorTest extends TestCase
         $this->company();
         $w = $this->warehouse();
         $sku = $this->sku('TEE-M', 10, $w['id']);
-        $this->testCourier();
+        $this->addTestCourier();
 
         return [$w, $sku, $this->order()];
     }

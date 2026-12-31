@@ -99,7 +99,7 @@ class StoreSyncTest extends TestCase
     public function test_test_courier_is_refused_for_store_orders_and_tracking_goes_back(): void
     {
         $a = $this->shopify();
-        $this->testCourier();
+        $this->addTestCourier();
         $this->orders = [5001 => self::shopifyOrder(5001)];
         $this->post_("integrations/{$a['id']}/sync");
         $o = $this->get_('orders')->json('data.0');

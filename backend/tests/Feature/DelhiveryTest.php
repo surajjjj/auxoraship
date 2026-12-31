@@ -227,7 +227,7 @@ class DelhiveryTest extends TestCase
     public function test_a_courier_that_is_down_does_not_stop_the_price_comparison(): void
     {
         $this->live();
-        $this->testCourier();
+        $this->addTestCourier();
         $o = $this->order();
         Http::swap(new Factory);
         Http::fake(fn () => Http::response('Bad gateway', 502));

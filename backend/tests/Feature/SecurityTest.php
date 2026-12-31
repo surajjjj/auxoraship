@@ -27,7 +27,7 @@ class SecurityTest extends TestCase
         $this->company('Company One');
         $w = $this->warehouse();
         $sku = $this->sku('ONLY-ONE', 5, $w['id']);
-        $this->testCourier();
+        $this->addTestCourier();
         $o = $this->order([], ['name' => 'Private Person']);
         $s = $this->booked($o);
         $ids = [$w['id'], $sku['id'], $o['id'], $s['id']];
@@ -97,7 +97,7 @@ class SecurityTest extends TestCase
     {
         $this->company();
         $this->warehouse();
-        $this->testCourier();
+        $this->addTestCourier();
         $read = $this->apiKey(['orders:read']);
         $write = $this->apiKey(['orders:read', 'orders:write', 'shipments:read', 'shipments:write']);
         $sandbox = $this->apiKey(['orders:read', 'orders:write', 'shipments:read', 'shipments:write', 'finance:read'], 'sandbox');
@@ -140,7 +140,7 @@ class SecurityTest extends TestCase
     {
         $this->company();
         $this->warehouse();
-        $a = $this->testCourier();
+        $a = $this->addTestCourier();
         $w = $this->get_('wallets')->json('data.0.id');
         $this->post_("wallets/$w/transactions", ['type' => 'recharge', 'amount_minor' => 5000, 'reference' => 'R1'])->assertCreated();
         $this->post_("wallets/$w/transactions", ['type' => 'recharge', 'amount_minor' => 5000, 'reference' => 'R1'])->assertStatus(422);

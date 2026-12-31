@@ -108,7 +108,7 @@ abstract class TestCase extends BaseTestCase
         return $this->post_('orders', self::orderData($d, $to))->assertCreated()->json();
     }
 
-    protected function test_courier(): array
+    protected function addTestCourier(): array
     {
         return $this->post_('integrations', ['connector_code' => 'test_courier', 'label' => 'Test', 'environment' => 'sandbox'])->assertCreated()->json();
     }
