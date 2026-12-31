@@ -10,7 +10,7 @@
 	}
 
 	# Laravel: the API, the panel's own calls, provider webhooks, files and buyer tracking data.
-	@api path /v1 /v1/* /panel/* /hooks/* /files/* /public/* /up
+	@api path /v1 /v1/* /panel/* /hooks/* /files/* /public/* /oauth/token /oauth/revoke /up
 	handle @api {
 		rewrite * /index.php
 		reverse_proxy app:9000 {
@@ -32,7 +32,7 @@
 		format filter {
 			wrap json
 			fields {
-				uri regexp (/hooks/|/track/)[A-Za-z0-9_-]+ ${1}hidden
+				uri regexp (/hooks/|/track/)[^ ]+ ${1}hidden
 				request>headers>Authorization delete
 				request>headers>Cookie delete
 			}

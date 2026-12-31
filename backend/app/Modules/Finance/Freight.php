@@ -42,8 +42,9 @@ final class Freight
         if (! $card) {
             return;
         }
-        $to = (string) $s->order->orderAddresses()->where('type', 'shipping')->value('postal_code');
-        $p = CardPricer::price($card, Zone::of(Warehouse::findOrFail($s->warehouse_id)->postal_code, $to), 'rto', $s->chargeable_weight_g ?? (int) $s->packages()->sum('weight_g'), 0, Zone::remote($to));
+        $a = $s->order->orderAddresses()->where('type', 'shipping')->first();
+        $to = (string) $a?->postal_code;
+        $p = CardPricer::price($card, Zone::of(Warehouse::findOrFail($s->warehouse_id)->postal_code, $to, $a?->country ?? 'IN'), 'rto', $s->chargeable_weight_g ?? (int) $s->packages()->sum('weight_g'), 0, Zone::remote($to));
         if ($p) {
             Ledger::post("rto-estimate:{$s->id}", 'freight_estimate', ['5100' => $p['total_minor'] - $p['tax_minor'], '1400' => $p['tax_minor'], '2110' => -$p['total_minor']], 'shipments', $s->id, $card->currency, "RTO {$s->number}");
             ShipmentCharge::create(['shipment_id' => $s->id, 'stage' => 'booked', 'type' => 'rto_freight', 'amount_minor' => $p['total_minor'], 'currency' => $card->currency]);

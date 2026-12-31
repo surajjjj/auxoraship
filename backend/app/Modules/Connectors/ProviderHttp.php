@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
 /** Every call to a store or courier goes through here: it is limited, paused when the provider is down, and logged without secrets. */
 final class ProviderHttp
 {
-    private const SECRET = '/(pass(word)?|secret|token|api[_-]?key|authorization|licen[cs]e|client_id|consumer|signature|access|accountpin)/i';
+    private const SECRET = '/(pass(word)?|secret|token|api[_-]?key|authorization|licen[cs]e|client_id|consumer|signature|access|accountpin|authkey)/i';
 
-    private const PERSONAL = '/^(name|.*_name|phone|mobile|contact.*|alternate_contact|email|add|address.*|.*address|address_line.*|addressLine\d|phoneNumber|line[12]|first_name|last_name|.*firstName|.*lastName|telephone|.*_address_\d|street.*|buyer.*|recipient.*|cellphone|emailaddress|gstin)$/i';
+    private const PERSONAL = '/^(name|.*_name|phone|mobile|contact.*|alternate_contact|email|add|address.*|.*address|address_line.*|addressLine\d|phoneNumber|line[12]|first_name|last_name|.*firstName|.*lastName|telephone|.*_address_\d|street.*|buyer.*|recipient.*|cellphone|mobiles?|to|nm|lglnm|trdnm|addr[12]|ph|em|emailaddress|gstin)$/i';
 
     private string $correlation;
 
@@ -124,6 +124,7 @@ final class ProviderHttp
         $out = [];
         foreach (array_is_list($v) ? array_slice($v, 0, 50) : $v as $k => $x) {
             $out[$k] = match (true) {
+                $k === 'parameters' => '[personal]',
                 is_string($k) && preg_match(self::SECRET, $k) && ! is_array($x) => '[hidden]',
                 is_string($k) && preg_match(self::PERSONAL, $k) && is_scalar($x) => '[personal]',
                 $k === 'data' && is_string($x) => self::redact(json_decode($x, true) ?? '[text]', $depth + 1),

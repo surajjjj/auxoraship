@@ -12,6 +12,7 @@ final class Catalogue
         'connection_test' => 'Connection test', 'orders_read' => 'Read orders', 'fulfilment_write' => 'Send tracking to the store', 'webhooks' => 'Instant updates (webhooks)', 'rates' => 'Live prices',
         'serviceability' => 'Pincode check', 'booking' => 'Booking and AWB', 'return_booking' => 'Return pickup booking', 'labels' => 'Courier label', 'pickup' => 'Pickup request', 'manifest' => 'Courier manifest', 'cancel' => 'Cancellation',
         'tracking' => 'Tracking', 'ndr' => 'NDR actions', 'wallet' => 'Wallet balance', 'cod_remittance' => 'COD remittance', 'invoices' => 'Courier bills',
+        'messages' => 'Send messages', 'message_status' => 'Delivered and read status', 'irn' => 'IRN and QR code', 'irn_cancel' => 'Cancel an IRN', 'files' => 'Read files',
     ];
 
     private const DELHIVERY = 'https://delhivery-express-api-doc.readme.io/reference/introduction-1';
@@ -37,6 +38,14 @@ final class Catalogue
     private const FLIPKART = 'https://seller.flipkart.com/api-docs/order-api-docs/OMAPIOverview.html';
 
     private const OPENCART = 'https://github.com/opencart/opencart';
+
+    private const SFTP = 'https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02';
+
+    private const MSG91 = 'https://docs.msg91.com/sms/send-sms';
+
+    private const WHATSAPP = 'https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-message-templates';
+
+    private const CLEARTAX = 'https://docs.cleartax.in/cleartax-docs/e-invoicing-api/e-invoicing-api-reference';
 
     /** code => [name, kind, status, docs, access note, courier code, capabilities: s supported, p partial, m manual, n not available, u unverified] */
     public static function all(): array
@@ -71,6 +80,10 @@ final class Catalogue
             'amazon_seller' => ['Amazon marketplace orders', 'channel', 'beta', self::AMAZON_ORDERS, 'Needs an Amazon developer app that is authorised for your seller account. Only orders that you ship yourself are read.', null, $s(self::AMAZON_ORDERS, ['connection_test', 'orders_read']) + ['fulfilment_write' => ['p', self::AMAZON_ORDERS, 'One tracking number for each shipment, with the courier as "Other".'], 'webhooks' => ['n', null, $poll]]],
             'flipkart' => ['Flipkart marketplace orders', 'channel', 'beta', self::FLIPKART, 'Needs a self-access application. Only Self Ship shipments are read, because Flipkart couriers carry all others.', null, $s(self::FLIPKART, ['connection_test']) + ['orders_read' => ['p', self::FLIPKART, 'Flipkart does not always say if an order is cash on delivery. Such an order waits on hold until you confirm it.'],
                 'fulfilment_write' => ['p', self::FLIPKART, 'Only with a courier from the Self Ship list of Flipkart.'], 'webhooks' => ['n', null, $poll]]],
+            'msg91' => ['MSG91 (SMS)', 'service', 'beta', self::MSG91, 'Needs an MSG91 account with a DLT-approved sender ID and templates. Then add each approved text under Settings, Messages.', null, $s(self::MSG91, ['connection_test', 'messages']) + ['message_status' => ['n', null, 'Not built. See the MSG91 panel for delivery reports.']]],
+            'whatsapp_cloud' => ['WhatsApp Business', 'service', 'beta', self::WHATSAPP, 'Uses the WhatsApp Cloud API of Meta. Needs a phone number, a permanent token and templates approved by Meta.', null, $s(self::WHATSAPP, ['connection_test', 'messages', 'message_status'])],
+            'cleartax' => ['ClearTax e-invoice', 'service', 'beta', self::CLEARTAX, 'Registers GST invoices to businesses and exports. ClearTax gives you the API address and the token; ask for access to the government-format API.', null, $s(self::CLEARTAX, ['irn', 'irn_cancel']) + ['connection_test' => ['p', self::CLEARTAX, 'Asks for an invoice that does not exist, which proves the login.']]],
+            'sftp' => ['SFTP folder', 'service', 'beta', self::SFTP, 'Reads order, product or stock files from a folder on your server every 5 minutes.', null, $s(self::SFTP, ['connection_test', 'files'])],
             'test_courier' => ['Test courier', 'courier', 'live', null, 'For trying the panel. It contacts nobody, moves no parcel and every number starts with TEST.', null, array_fill_keys(['connection_test', 'rates', 'serviceability', 'booking', 'return_booking', 'pickup', 'cancel', 'ndr'], ['m', null, 'Test only.'])],
             'bluedart' => ['Blue Dart', 'courier', 'planned', null, 'Can be connected in the integration builder once you have the API document.', 'bluedart', $planned],
             'india_post' => ['India Post', 'courier', 'planned', null, 'Can be connected in the integration builder once you have the API document.', 'india_post', $planned],

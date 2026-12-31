@@ -11,7 +11,8 @@ use Carbon\CarbonImmutable;
  * Shipment payload used by book(), bookReturn() and resolve():
  *   reference, service_code, payment_method (prepaid|cod), cod_minor, value_minor, tax_minor, currency, invoice_number, invoice_date, eway_bill,
  *   gstin, from, to, return_to: {name, phone, email, line1, line2, city, state, postal_code, country, location_id}
- *   packages: [{weight_g, length_mm, width_mm, height_mm}], items: [{name, sku, quantity, price_minor, tax_minor, hsn, weight_g}], quoted_minor, provider_ref
+ *   packages: [{weight_g, length_mm, width_mm, height_mm}], items: [{name, sku, quantity, price_minor, tax_minor, hsn, weight_g, origin_country, customs_description}], quoted_minor, provider_ref
+ *   customs (only abroad): {purpose, terms, description, iec, lut, company}
  */
 abstract class CourierAdapter
 {

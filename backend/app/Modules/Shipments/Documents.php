@@ -6,6 +6,7 @@ use App\Models\Awb;
 use App\Models\CourierService;
 use App\Models\Document;
 use App\Models\IntegrationAccount;
+use App\Models\Invoice;
 use App\Models\Manifest;
 use App\Models\Shipment;
 use App\Models\Tenant;
@@ -64,6 +65,20 @@ final class Documents
         Outbox::emit('shipment.label_ready', $s, ShipmentView::event($s) + ['document_id' => $d->id, 'source' => $d->source]);
 
         return $d;
+    }
+
+    /** The invoice that travels with a parcel to another country. Written once, when the parcel is booked. */
+    public static function customs(Shipment $s): ?Document
+    {
+        $o = $s->order()->with('orderAddresses')->first();
+        $to = $o->orderAddresses->firstWhere('type', 'shipping');
+        if ($s->direction !== 'forward' || $to->country === 'IN') {
+            return null;
+        }
+
+        return Document::where('shipment_id', $s->id)->where('type', 'customs')->first() ?? self::store('customs', Pdf::loadView('pdf.customs', ['s' => $s, 'o' => $o, 'to' => $to, 'w' => Warehouse::find($s->warehouse_id), 't' => $t = Tenant::find(Tenancy::require()), 'c' => Customs::of($o, $t),
+            'awb' => Awb::where('shipment_id', $s->id)->where('is_primary', true)->value('awb_number'), 'number' => Invoice::where('order_id', $o->id)->where('type', 'tax_invoice')->where('status', 'issued')->value('number'), 'boxes' => $s->packages()->orderBy('sequence')->get(),
+            'items' => $s->shipmentItems()->with('orderItem.sku.product')->get()->groupBy('order_item_id')])->setPaper('a4')->output(), 'application/pdf', $s, 'auxoraship', 'A4');
     }
 
     public static function barcode(string $text, int $height = 60): string

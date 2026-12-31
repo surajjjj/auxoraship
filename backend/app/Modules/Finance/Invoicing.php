@@ -3,6 +3,7 @@
 namespace App\Modules\Finance;
 
 use App\Models\Document;
+use App\Models\EInvoice;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
 use App\Models\Order;
@@ -14,6 +15,10 @@ use App\Support\Problem;
 use App\Support\Sequence;
 use App\Support\Settings;
 use App\Support\Tenancy;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -46,10 +51,16 @@ final class Invoicing
 
         return DB::transaction(function () use ($o, $t) {
             $items = $o->orderItems()->with('sku.product')->get()->filter(fn ($i) => $i->quantity > $i->cancelled_quantity);
+            $abroad = $o->orderAddresses()->where('type', 'shipping')->value('country') !== 'IN';
+            // With a letter of undertaking (LUT) an export carries no tax. Without it IGST is paid and claimed back.
+            $free = $abroad && Settings::get('export.lut');
             $rows = $items->map(fn ($i) => ['text' => $i->name, 'hsn' => $i->hsn_code ?? $i->sku?->product?->hsn_code, 'qty' => $i->quantity - $i->cancelled_quantity, 'gross' => intdiv($i->total_minor * ($i->quantity - $i->cancelled_quantity), $i->quantity), 'bp' => $i->sku?->product?->tax_rate_bp ?? self::rate($i->tax_minor, $i->total_minor)])->values()->all();
             $top = max([0, ...array_column($rows, 'bp')]);
             if ($o->shipping_minor > 0) {
                 $rows[] = ['text' => 'Shipping', 'hsn' => '996812', 'qty' => 1, 'gross' => $o->shipping_minor, 'bp' => $top];
+            }
+            if ($free) {
+                $rows = array_map(fn ($x) => ['bp' => 0] + $x, $rows);
             }
             // An order-level discount is spread over the lines, so the invoice always equals what the buyer pays.
             $sum = max(1, array_sum(array_column($rows, 'gross')));
@@ -63,7 +74,8 @@ final class Invoicing
             }
             unset($row);
             $state = $o->orderAddresses()->where('type', 'shipping')->value('state');
-            $pos = IndianStates::gstCode($state);
+            $pos = $abroad ? '96' : IndianStates::gstCode($state);
+            $state = $abroad ? 'Other countries' : $state;
             $same = $pos === null || $pos === substr($t->gstin, 0, 2);
             $tax = array_sum(array_column($rows, 'tax'));
             $year = self::year();
@@ -97,11 +109,18 @@ final class Invoicing
             return Document::findOrFail($i->document_id);
         }
         $o = $i->order()->with('orderAddresses')->first();
-        $pdf = Pdf::loadView('pdf.invoice', ['i' => $i, 'lines' => $i->invoiceLines()->orderBy('line_number')->get(), 'o' => $o, 't' => Tenant::find(Tenancy::require()), 'w' => $o->warehouse, 'bill' => $o->orderAddresses->firstWhere('type', 'billing'), 'ship' => $o->orderAddresses->firstWhere('type', 'shipping')])->setPaper('a4')->output();
+        $pdf = Pdf::loadView('pdf.invoice', ['i' => $i, 'lines' => $i->invoiceLines()->orderBy('line_number')->get(), 'o' => $o, 't' => Tenant::find(Tenancy::require()), 'w' => $o->warehouse, 'bill' => $o->orderAddresses->firstWhere('type', 'billing'), 'ship' => $o->orderAddresses->firstWhere('type', 'shipping'), 'e' => $e = EInvoice::where('invoice_id', $i->id)->whereNotNull('irn')->first(), 'qr' => $e?->signed_qr ? self::qr($e->signed_qr) : null])->setPaper('a4')->output();
         $d = Documents::store('invoice', $pdf, 'application/pdf', null, 'auxoraship', 'A4');
         $i->update(['document_id' => $d->id]);
 
         return $d;
+    }
+
+    private static function qr(string $text): string
+    {
+        $svg = (new Writer(new ImageRenderer(new RendererStyle(300, 0), new SvgImageBackEnd)))->writeString($text);
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 
     /** An issued invoice is never edited. It is cancelled by a credit note for the full amount. */

@@ -10,6 +10,7 @@ use App\Modules\Finance\Http\FinanceController as Finance;
 use App\Modules\Intelligence\Http\InsightController as Insight;
 use App\Modules\Inventory\Http\InventoryController as Inventory;
 use App\Modules\Ndr\Http\NdrController as Ndr;
+use App\Modules\OAuth\OAuthController as OAuth;
 use App\Modules\Orders\Http\OrderController as Orders;
 use App\Modules\Platform\Http\MeController as Me;
 use App\Modules\Platform\Http\TeamController as Team;
@@ -130,6 +131,8 @@ $can('finance:write', function () {
     Route::post('cod-remittances/{id}/received', [Finance::class, 'codReceived']);
     Route::post('cod-remittances/{id}/dispute', [Finance::class, 'disputeCod']);
     Route::post('orders/{id}/invoice', [Finance::class, 'makeInvoice']);
+    Route::post('invoices/{id}/irn', [Finance::class, 'registerInvoice']);
+    Route::post('invoices/{id}/irn/cancel', [Finance::class, 'cancelRegistration']);
     Route::post('invoices/{id}/credit-note', [Finance::class, 'creditNote']);
     Route::post('refunds/{id}/close', [Finance::class, 'closeRefund']);
     Route::post('reconciliation-items/{id}', [Finance::class, 'explainItem']);
@@ -169,6 +172,8 @@ $can('admin:read', function () {
     Route::get('roles', [Team::class, 'roles']);
     Route::get('api-clients', [Team::class, 'clients']);
     Route::get('data-requests', [Team::class, 'dataRequests']);
+    Route::get('oauth-apps', [OAuth::class, 'apps']);
+    Route::get('oauth-grants', [OAuth::class, 'grants']);
     Route::get('templates', [Team::class, 'templates']);
 });
 $can('admin:write', function () {
@@ -184,6 +189,12 @@ $can('admin:write', function () {
     Route::post('data-requests', [Team::class, 'storeDataRequest']);
     Route::post('data-requests/{id}/close', [Team::class, 'closeDataRequest']);
     Route::get('data-requests/{id}/export', [Team::class, 'buyerData']);
+    Route::post('oauth-apps', [OAuth::class, 'saveApp']);
+    Route::patch('oauth-apps/{id}', [OAuth::class, 'saveApp']);
+    Route::post('oauth-apps/{id}/secret', [OAuth::class, 'newSecret']);
+    Route::get('oauth/consent', [OAuth::class, 'consent']);
+    Route::post('oauth/consent', [OAuth::class, 'decide']);
+    Route::delete('oauth-grants/{id}', [OAuth::class, 'revokeGrant']);
     Route::put('templates/{id}', [Team::class, 'updateTemplate']);
     Route::post('templates/{id}/reset', [Team::class, 'resetTemplate']);
 });

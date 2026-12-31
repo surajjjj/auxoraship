@@ -35,7 +35,7 @@ final class Engine
     public const ACTIONS = [
         'delay' => ['Wait', ['minutes']], 'hold_order' => ['Put the order on hold', ['reason']], 'cancel_order' => ['Cancel the order', ['reason']], 'add_tag' => ['Add a tag', ['tag']],
         'book_shipment' => ['Book the courier chosen by the rules', []], 'ndr_action' => ['Ask the courier for an NDR action', ['action']], 'block_customer' => ['Block the buyer', []],
-        'open_exception' => ['Mark the shipment for a check', ['detail']], 'notify_team' => ['Tell the team', ['message']], 'notify_buyer' => ['Email the buyer', ['template']],
+        'open_exception' => ['Mark the shipment for a check', ['detail']], 'notify_team' => ['Tell the team', ['message']], 'notify_buyer' => ['Email the buyer', ['template']], 'sms_buyer' => ['Send the buyer an SMS', ['template']], 'whatsapp_buyer' => ['Send the buyer a WhatsApp message', ['template']],
     ];
 
     private const RETRY = [5, 30, 120];
@@ -59,7 +59,7 @@ final class Engine
             if ($a['type'] === 'ndr_action' && ! in_array($a['action'], ['reattempt', 'return_to_origin', 'contact_customer'], true)) {
                 throw Problem::invalid("definition.actions.$k.action", 'Choose a new attempt, a return or an email to the buyer.');
             }
-            if ($a['type'] === 'notify_buyer' && ! isset(Templates::ALL[$a['template']])) {
+            if (in_array($a['type'], ['notify_buyer', 'sms_buyer', 'whatsapp_buyer'], true) && ! isset(Templates::ALL[$a['template']])) {
                 throw Problem::invalid("definition.actions.$k.template", 'Unknown template.');
             }
         }
@@ -204,12 +204,14 @@ final class Engine
 
                 return 'The team was told.';
             case 'notify_buyer':
-                $n = Notifier::buyer($ship(), $a['template']);
+            case 'sms_buyer':
+            case 'whatsapp_buyer':
+                $n = Notifier::buyer($ship(), $a['template'], [], ['notify_buyer' => 'email', 'sms_buyer' => 'sms', 'whatsapp_buyer' => 'whatsapp'][$a['type']]);
                 if ($n->status === 'suppressed') {
                     throw Problem::conflict('not_sent', $n->error);
                 }
 
-                return 'The email is on its way.';
+                return 'The message is on its way.';
         }
         throw new \LogicException('Unknown action');
     }

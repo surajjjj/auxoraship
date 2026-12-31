@@ -23,7 +23,7 @@ final class OrderView
         $ship = $o->orderAddresses->firstWhere('type', 'shipping');
         $last = $o->shipments->where('direction', 'forward')->sortByDesc('created_at')->first();
 
-        return $o->only('id', 'external_order_id', 'sales_channel_id', 'order_number', 'status', 'fulfillment_status', 'payment_method', 'payment_status', 'currency', 'subtotal_minor', 'discount_minor', 'shipping_minor', 'tax_minor', 'total_minor', 'cod_amount_minor', 'warehouse_id', 'tags', 'notes', 'placed_at', 'created_at', 'updated_at')
+        return $o->only('id', 'external_order_id', 'sales_channel_id', 'order_number', 'status', 'fulfillment_status', 'payment_method', 'payment_status', 'currency', 'subtotal_minor', 'discount_minor', 'shipping_minor', 'tax_minor', 'total_minor', 'cod_amount_minor', 'warehouse_id', 'tags', 'notes', 'buyer_gstin', 'customs', 'placed_at', 'created_at', 'updated_at')
             + ['channel_name' => $channels[$o->sales_channel_id] ??= SalesChannel::find($o->sales_channel_id)?->name, 'shipping_address' => self::address($ship), 'address_quality' => $ship?->quality,
                 'items' => $o->orderItems->map(fn ($i) => $i->only('id', 'external_item_id', 'name', 'quantity', 'fulfilled_quantity', 'cancelled_quantity', 'returned_quantity', 'unit_price_minor', 'discount_minor', 'tax_minor', 'total_minor', 'hsn_code', 'sku_id') + ['sku' => $i->sku?->code, 'weight_g' => $i->sku?->weight_g])->values(),
                 'shipment' => $last ? ['id' => $last->id, 'number' => $last->number, 'status' => $last->status] : null];

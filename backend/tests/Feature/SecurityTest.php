@@ -31,7 +31,7 @@ class SecurityTest extends TestCase
         $o = $this->order([], ['name' => 'Private Person']);
         $s = $this->booked($o);
         $ids = [$w['id'], $sku['id'], $o['id'], $s['id']];
-        $paths = collect(Route::getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'panel/v1/') && in_array('GET', $r->methods(), true) && ! str_contains($r->uri(), '{') && ! str_contains($r->uri(), 'files/photo'))->map(fn ($r) => substr($r->uri(), 9))->unique()->values();
+        $paths = collect(Route::getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'panel/v1/') && in_array('GET', $r->methods(), true) && ! str_contains($r->uri(), '{') && ! str_contains($r->uri(), 'files/photo') && ! str_contains($r->uri(), 'oauth/consent'))->map(fn ($r) => substr($r->uri(), 9))->unique()->values();
         $this->assertGreaterThan(50, count($paths));
         foreach ($paths as $p) {
             $this->get_($p)->assertOk();

@@ -20,6 +20,9 @@ final class CardPricer
     public static function price(RateCard $card, ?string $zone, string $direction, int $grams, int $codMinor, bool $remote = false): ?array
     {
         $slabs = $zone ? RateCardSlab::where('rate_card_id', $card->id)->where('zone', $zone)->where('direction', $direction)->orderBy('base_weight_g')->get() : collect();
+        if ($slabs->isEmpty() && strlen((string) $zone) === 2) {
+            $slabs = RateCardSlab::where('rate_card_id', $card->id)->where('zone', 'INT')->where('direction', $direction)->orderBy('base_weight_g')->get();
+        }
         if ($slabs->isEmpty()) {
             return null;
         }

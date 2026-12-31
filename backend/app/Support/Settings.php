@@ -19,6 +19,9 @@ final class Settings
         'risky_cod_score' => 0.7,
         'sync_to_channel' => true,
         'notify_buyer' => ['out_for_delivery' => false, 'delivered' => false, 'ndr' => false],
+        'notify_sms' => ['out_for_delivery' => false, 'delivered' => false, 'ndr' => false],
+        'notify_whatsapp' => ['out_for_delivery' => false, 'delivered' => false, 'ndr' => false],
+        'export' => ['iec' => null, 'terms' => 'DAP', 'lut' => null],
         'brand' => ['support_email' => null, 'support_phone' => null],
         'cod_remit_days' => 8,
     ];

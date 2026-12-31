@@ -22,7 +22,7 @@ final class Facts
         return [
             'order' => ['id' => $o->id, 'number' => $o->order_number, 'total' => $o->total_minor / 100, 'cod_amount' => $o->cod_amount_minor / 100, 'payment_method' => $o->payment_method, 'channel' => SalesChannel::where('id', $o->sales_channel_id)->value('name'), 'tags' => $o->tags ?? [], 'status' => $o->status,
                 'weight_g' => $o->orderItems->sum(fn ($i) => ($i->sku?->weight_g ?? 0) * ($i->quantity - $i->cancelled_quantity)) ?: null, 'items' => $o->orderItems->sum('quantity'), 'skus' => $o->orderItems->map(fn ($i) => $i->sku?->code)->filter()->values()->all()],
-            'destination' => ['postal_code' => $a?->postal_code, 'city' => $a?->city, 'state' => $a?->state, 'address_quality' => $a?->quality, 'zone' => $a && $o->warehouse ? Zone::of($o->warehouse->postal_code, (string) $a->postal_code) : null],
+            'destination' => ['postal_code' => $a?->postal_code, 'city' => $a?->city, 'state' => $a?->state, 'country' => $a?->country, 'address_quality' => $a?->quality, 'zone' => $a && $o->warehouse ? Zone::of($o->warehouse->postal_code, (string) $a->postal_code, $a->country) : null],
             'customer' => $o->customer ? $o->customer->only('order_count', 'rto_count', 'is_blocked') : [],
             'risk' => ['rto' => $risk('rto_risk'), 'cod_fraud' => $risk('cod_fraud')],
         ];

@@ -48,7 +48,7 @@ final class Accounts
             if ($c->code === 'test_courier' && ! config('auxoraship.test_courier_enabled')) {
                 throw Problem::conflict('test_courier_off', 'The test courier is switched off on this server.');
             }
-            $kind = $c->kind === 'channel' ? 'channel' : 'courier';
+            $kind = in_array($c->kind, ['channel', 'service'], true) ? $c->kind : 'courier';
             $link = ['connector_version_id' => ConnectorVersion::where('connector_id', $c->id)->orderByDesc('released_at')->firstOrFail()->id];
             $fields = $class::fields();
             if ($c->code === 'test_courier') {
@@ -62,14 +62,14 @@ final class Accounts
             Vault::put($a, 'api_key', $credentials);
             $secret = Str::random(40);
             Vault::put($a, 'webhook_secret', $secret);
-            InboundEndpoint::create(['integration_account_id' => $a->id, 'public_token' => Str::lower(Str::random(40)), 'verification' => $kind === 'channel' ? 'hmac_sha256' : $class::webhookVerification()]);
+            InboundEndpoint::create(['integration_account_id' => $a->id, 'public_token' => Str::lower(Str::random(40)), 'verification' => $kind === 'courier' ? $class::webhookVerification() : 'hmac_sha256']);
             if ($kind === 'channel') {
                 $name = $d['label'];
                 for ($i = 2; SalesChannel::where('name', $name)->exists(); $i++) {
                     $name = "{$d['label']} $i";
                 }
                 SalesChannel::create(['integration_account_id' => $a->id, 'name' => $name, 'type' => 'connected', 'import_from' => $d['import_from'] ?? now()->subDays(7), 'default_warehouse_id' => $d['default_warehouse_id'] ?? null]);
-            } else {
+            } elseif ($kind === 'courier') {
                 $courier = $a->custom_connector_version_id ? null : Courier::where('code', Registry::code($a))->value('id');
                 foreach ($class::services() as $s) {
                     CourierService::create(['integration_account_id' => $a->id, 'courier_id' => $courier, 'provider_service_code' => $s['code'], 'name' => $s['name'], 'mode' => $s['mode'], 'supports_cod' => $s['cod'], 'supports_reverse' => $s['reverse'],
@@ -151,7 +151,7 @@ final class Accounts
         if (in_array($a->status, ['revoked', 'disabled'], true)) {
             throw Problem::conflict('account_off', 'Turn this account on first.');
         }
-        $adapter = $a->kind === 'courier' ? Registry::courier($a) : Registry::channel($a);
+        $adapter = Registry::adapter($a);
         $r = Registry::safely($a, fn () => $adapter->check());
         $checks = [['name' => 'Login', 'passed' => $r->isOk(), 'message' => $r->isOk() ? 'The provider accepted the login.' : (string) $r->message]];
         if (! $r->isOk()) {
@@ -177,7 +177,9 @@ final class Accounts
                 $a->update(['settings' => ['webhooks_on' => $w->isOk()] + ($a->settings ?? [])]);
                 $checks[] = ['name' => 'Webhooks', 'passed' => $w->isOk(), 'message' => $w->isOk() ? 'New orders arrive at once.' : $w->message.' Orders are still checked every 5 minutes.'];
             }
-        } elseif ($first) {
+        } elseif ($adapter instanceof Services\Sftp) {
+            SyncCursor::firstOrCreate(['integration_account_id' => $a->id, 'resource' => 'files'], ['next_poll_at' => now()]);
+        } elseif ($a->kind === 'courier' && $first) {
             foreach (Warehouse::where('is_active', true)->get() as $wh) {
                 $w = self::registerWarehouse($a, $wh);
                 $checks[] = ['name' => "Warehouse {$wh->code}", 'passed' => $w->isOk(), 'message' => $w->isOk() ? 'Registered with the courier.' : (string) $w->message];

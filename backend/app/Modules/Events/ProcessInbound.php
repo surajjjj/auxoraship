@@ -7,6 +7,7 @@ use App\Models\InboundEndpoint;
 use App\Models\InboundEvent;
 use App\Models\IntegrationAccount;
 use App\Modules\Connectors\Registry;
+use App\Modules\Notifications\Notifier;
 use App\Modules\Orders\ChannelSync;
 use App\Modules\Tracking\Tracker;
 use App\Support\TenantJob;
@@ -52,6 +53,9 @@ final class ProcessInbound extends TenantJob
             $w = Registry::channel($a)->parseWebhook($e->headers_redacted ?? [], $body);
 
             return ChannelSync::fromWebhook($a, $w);
+        }
+        if ($a->kind === 'service') {
+            return Notifier::delivered(Registry::service($a)->messageUpdates($body)) > 0;
         }
         $any = false;
         foreach (Registry::courier($a)->parseWebhook($body) as $awb => $events) {

@@ -12,10 +12,35 @@ final class Templates
         'ndr' => ['We could not deliver your order {{order_number}}', "Hello {{name}},\n\n{{courier}} could not deliver your order {{order_number}} from {{brand}}. Reason: {{reason}}.\n\nCheck your address and phone, or ask for a new date here: {{tracking_url}}"],
     ];
 
+    /** Short texts. The same words must be approved at the provider: DLT for SMS, Meta for WhatsApp. */
+    public const SHORT = [
+        'out_for_delivery' => 'Your order {{order_number}} from {{brand}} is out for delivery today with {{courier}}. Track: {{tracking_url}}',
+        'delivered' => 'Your order {{order_number}} from {{brand}} was delivered. Thank you for shopping with us.',
+        'ndr' => '{{courier}} could not deliver your order {{order_number}} from {{brand}}. Choose a new date or correct your address: {{tracking_url}}',
+    ];
+
+    /** The words in {{ }} in the order they appear. */
+    public static function words(string $body): array
+    {
+        preg_match_all('/\{\{\s*(\w+)\s*\}\}/', $body, $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    public static function original(string $code, string $channel): ?array
+    {
+        return $channel === 'email' ? (self::ALL[$code] ?? null) : (isset(self::SHORT[$code]) ? [null, self::SHORT[$code]] : null);
+    }
+
     public static function seed(): void
     {
         foreach (self::ALL as $code => [$subject, $body]) {
             NotificationTemplate::firstOrCreate(['code' => $code, 'channel' => 'email', 'language' => 'en'], ['subject' => $subject, 'body' => $body, 'status' => 'approved']);
+        }
+        foreach (self::SHORT as $code => $body) {
+            foreach (['sms', 'whatsapp'] as $channel) {
+                NotificationTemplate::where('code', $code)->where('channel', $channel)->exists() || NotificationTemplate::create(['code' => $code, 'channel' => $channel, 'language' => 'en', 'body' => $body, 'status' => 'draft']);
+            }
         }
     }
 

@@ -29,6 +29,7 @@ final class TestCourier extends CourierAdapter
         return [
             ['code' => 'TEST-SURFACE', 'name' => 'Test Surface', 'mode' => 'surface', 'cod' => true, 'reverse' => true, 'multi' => true, 'max_weight_g' => 30000, 'divisor' => 5000],
             ['code' => 'TEST-AIR', 'name' => 'Test Air', 'mode' => 'air', 'cod' => true, 'reverse' => false, 'multi' => true, 'max_weight_g' => 10000, 'divisor' => 5000],
+            ['code' => 'TEST-ABROAD', 'name' => 'Test Abroad', 'mode' => 'international', 'cod' => false, 'reverse' => false, 'multi' => true, 'max_weight_g' => 30000, 'divisor' => 5000],
         ];
     }
 
@@ -56,6 +57,12 @@ final class TestCourier extends CourierAdapter
         foreach ($q['services'] as $code) {
             if ($q['to'] === '999001') {
                 $quotes[] = ['service_code' => $code, 'status' => 'not_serviceable', 'error' => 'Test: this pincode is not served.'];
+
+                continue;
+            }
+            if ($code === 'TEST-ABROAD') {
+                $freight = 90000 + (max(1, (int) ceil($q['chargeable_g'][$code] / 500)) - 1) * 45000;
+                $quotes[] = ['service_code' => $code, 'status' => 'quoted', 'freight_minor' => $freight, 'cod_minor' => 0, 'surcharge_minor' => 0, 'tax_minor' => 0, 'total_minor' => $freight, 'eta_days' => 7];
 
                 continue;
             }

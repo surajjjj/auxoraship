@@ -329,13 +329,20 @@ final class TeamController
 
     public function templates()
     {
-        return response()->json(['email_connected' => Notifier::emailConnected(), 'sms_connected' => false, 'whatsapp_connected' => false, 'data' => NotificationTemplate::orderBy('code')->get()]);
+        Templates::seed(); // Companies from before SMS and WhatsApp get their texts here.
+
+        return response()->json(['email_connected' => Notifier::emailConnected(), 'sms_connected' => (bool) Notifier::account('sms'), 'whatsapp_connected' => (bool) Notifier::account('whatsapp'), 'data' => NotificationTemplate::orderBy('channel')->orderBy('code')->get()]);
     }
 
     public function updateTemplate(Request $r, string $id)
     {
-        $t = NotificationTemplate::where('channel', 'email')->findOrFail($id);
-        $t->fill($r->validate(['subject' => 'required|string|max:200', 'body' => 'required|string|max:4000']));
+        $t = NotificationTemplate::findOrFail($id);
+        if ($t->channel === 'email') {
+            $t->fill($r->validate(['subject' => 'required|string|max:200', 'body' => 'required|string|max:4000']));
+        } else {
+            $d = $r->validate(['body' => 'required|string|max:1000', 'provider_template_id' => 'nullable|string|max:200', 'language' => ['sometimes', 'required', 'regex:/^[a-z]{2,3}(_[A-Z]{2})?$/']]);
+            $t->fill($d + ['status' => empty($d['provider_template_id']) ? 'draft' : 'approved']);
+        }
         Audit::save('template.updated', $t);
 
         return response()->json($t);
@@ -344,7 +351,7 @@ final class TeamController
     public function resetTemplate(string $id)
     {
         $t = NotificationTemplate::findOrFail($id);
-        [$s, $b] = Templates::ALL[$t->code] ?? throw Problem::notFound('Template');
+        [$s, $b] = Templates::original($t->code, $t->channel) ?? throw Problem::notFound('Template');
         $t->fill(['subject' => $s, 'body' => $b]);
         Audit::save('template.reset', $t);
 

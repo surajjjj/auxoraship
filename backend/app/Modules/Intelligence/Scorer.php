@@ -114,8 +114,9 @@ final class Scorer
         if ($s->is_test || ! $s->courier_service_id || $s->direction !== 'forward') {
             return;
         }
-        $to = (string) $s->order->orderAddresses()->where('type', 'shipping')->value('postal_code');
-        $zone = Zone::of($s->warehouse->postal_code, $to);
+        $a = $s->order->orderAddresses()->where('type', 'shipping')->first();
+        $to = (string) $a?->postal_code;
+        $zone = Zone::of($s->warehouse->postal_code, $to, $a?->country ?? 'IN');
         $r = RateEngine::record($s->courier_service_id, $zone);
         if ($r['days'] !== null && $s->promised_delivery_on) {
             $promised = max(1, (int) round($s->created_at->diffInDays($s->promised_delivery_on, false)));

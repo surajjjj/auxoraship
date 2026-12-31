@@ -41,11 +41,12 @@ final class BookingService
     public static function rateQuery(Shipment $s): array
     {
         $from = Warehouse::findOrFail($s->warehouse_id)->postal_code;
-        $to = (string) $s->order->orderAddresses()->where('type', 'shipping')->value('postal_code');
+        $a = $s->order->orderAddresses()->where('type', 'shipping')->first();
+        $to = (string) $a?->postal_code;
         $reverse = $s->direction === 'reverse';
 
         return ['from' => $reverse ? $to : $from, 'to' => $reverse ? $from : $to, 'packages' => $s->packages()->orderBy('sequence')->get(['weight_g', 'length_mm', 'width_mm', 'height_mm'])->toArray(), 'payment_method' => $s->payment_method, 'cod_minor' => $s->cod_amount_minor,
-            'value_minor' => $s->declared_value_minor, 'currency' => $s->currency, 'direction' => $reverse ? 'reverse' : 'forward', 'order_id' => $s->order_id];
+            'value_minor' => $s->declared_value_minor, 'currency' => $s->currency, 'direction' => $reverse ? 'reverse' : 'forward', 'to_country' => $a?->country ?? 'IN', 'order_id' => $s->order_id];
     }
 
     public static function compare(Shipment $s): RateRequest
@@ -102,6 +103,9 @@ final class BookingService
         }
         if ($actor->type === 'api_client' && ($actor->environment === 'sandbox') !== $sandbox) {
             throw Problem::conflict('wrong_environment', $sandbox ? 'A live API key cannot book with a test account.' : 'A sandbox API key can book only with a test account.');
+        }
+        if ($svc->mode === 'international') {
+            Customs::check($s);
         }
         $location = WarehouseProviderLocation::where('warehouse_id', $s->warehouse_id)->where('integration_account_id', $account->id)->first();
         if (Registry::classOf($account)::needsWarehouse() && $location?->status !== 'verified') {
@@ -329,16 +333,18 @@ final class BookingService
         $house['email'] = Settings::get('brand.support_email');
         $buyer = ['name' => $a->name, 'phone' => $a->phone_e164, 'email' => $o->customer?->email, 'line1' => $a->line1, 'line2' => trim(($a->line2 ?? '').' '.($a->landmark ?? '')) ?: null, 'city' => (string) $a->city, 'state' => (string) $a->state, 'postal_code' => (string) $a->postal_code, 'country' => $a->country, 'location_id' => null];
         $invoice = Invoice::where('order_id', $o->id)->where('type', 'tax_invoice')->where('status', 'issued')->first();
-        $items = $s->shipmentItems()->with('orderItem.sku')->get()->groupBy('order_item_id')->map(function ($g) {
+        $items = $s->shipmentItems()->with('orderItem.sku.product')->get()->groupBy('order_item_id')->map(function ($g) {
             $i = $g[0]->orderItem;
             $n = (int) $g->sum('quantity');
 
-            return ['name' => $i->name, 'sku' => $i->sku?->code ?? $i->external_item_id, 'quantity' => $n, 'price_minor' => intdiv($i->total_minor, $i->quantity), 'tax_minor' => intdiv($i->tax_minor * $n, $i->quantity), 'hsn' => $i->hsn_code, 'weight_g' => $i->sku?->weight_g];
+            return ['name' => $i->name, 'sku' => $i->sku?->code ?? $i->external_item_id, 'quantity' => $n, 'price_minor' => intdiv($i->total_minor, $i->quantity), 'tax_minor' => intdiv($i->tax_minor * $n, $i->quantity), 'hsn' => $i->hsn_code, 'weight_g' => $i->sku?->weight_g,
+                'origin_country' => $i->sku?->product?->origin_country ?? 'IN', 'customs_description' => $i->sku?->product?->customs_description ?? $i->name];
         })->values()->all();
         $reverse = $s->direction === 'reverse';
 
         return ['reference' => $reference, 'service_code' => $svc->provider_service_code, 'payment_method' => $s->payment_method, 'cod_minor' => $s->cod_amount_minor, 'value_minor' => $s->declared_value_minor, 'tax_minor' => array_sum(array_column($items, 'tax_minor')), 'currency' => $s->currency,
             'invoice_number' => $invoice?->number ?? $o->order_number, 'invoice_date' => ($invoice?->issued_on ?? $o->placed_at)->toDateString(), 'eway_bill' => $s->eway_bill_number, 'gstin' => $w->gstin ?? $t->gstin, 'from' => $reverse ? $buyer : $house, 'to' => $reverse ? $house : $buyer, 'return_to' => $house,
-            'packages' => $s->packages()->orderBy('sequence')->get(['weight_g', 'length_mm', 'width_mm', 'height_mm'])->toArray(), 'items' => $items, 'quoted_minor' => $quoted, 'provider_ref' => $s->rateQuote?->provider_quote_ref];
+            'packages' => $s->packages()->orderBy('sequence')->get(['weight_g', 'length_mm', 'width_mm', 'height_mm'])->toArray(), 'items' => $items, 'quoted_minor' => $quoted, 'provider_ref' => $s->rateQuote?->provider_quote_ref,
+            'customs' => $a->country === 'IN' ? null : Customs::of($o, $t)];
     }
 }

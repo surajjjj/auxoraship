@@ -55,9 +55,10 @@ final class MeController
             'settings.score_weights.*' => 'integer|min:0|max:100', 'settings.weight_tolerance_g' => 'integer|min:0|max:5000',
             'settings.default_package.*' => 'integer|min:1|max:1000000', 'settings.label_size' => 'in:A6,A4', 'settings.invoice_prefix' => 'string|max:10|regex:/^[A-Z0-9-]+$/',
             'settings.low_stock_at' => 'integer|min:0', 'settings.ndr_respond_hours' => 'integer|min:1|max:168', 'settings.hold_risky_cod' => 'boolean',
-            'settings.risky_cod_score' => 'numeric|min:0|max:1', 'settings.sync_to_channel' => 'boolean', 'settings.notify_buyer.*' => 'boolean',
+            'settings.risky_cod_score' => 'numeric|min:0|max:1', 'settings.sync_to_channel' => 'boolean', 'settings.notify_buyer.*' => 'boolean', 'settings.notify_sms.*' => 'boolean', 'settings.notify_whatsapp.*' => 'boolean',
+            'settings.export.iec' => ['nullable', 'regex:/^[A-Z0-9]{10}$/'], 'settings.export.terms' => 'in:DAP,DDP', 'settings.export.lut' => 'nullable|string|max:40',
             'settings.brand.support_email' => 'nullable|email', 'settings.brand.support_phone' => 'nullable|string|max:20', 'settings.cod_remit_days' => 'integer|min:1|max:60',
-        ], ['gstin.regex' => 'This is not a valid GSTIN.', 'pan.regex' => 'This is not a valid PAN.']);
+        ], ['settings.export.iec.regex' => 'An IEC has 10 letters or digits.', 'gstin.regex' => 'This is not a valid GSTIN.', 'pan.regex' => 'This is not a valid PAN.']);
         $t = Tenant::findOrFail(Tenancy::require());
         if (isset($d['settings'])) {
             $d['settings'] = array_replace_recursive($t->settings ?? [], array_intersect_key($d['settings'], Settings::DEFAULTS));

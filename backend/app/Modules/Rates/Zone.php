@@ -10,8 +10,11 @@ final class Zone
 {
     private const SPECIAL = ['arunachalpradesh', 'assam', 'manipur', 'meghalaya', 'mizoram', 'nagaland', 'sikkim', 'tripura', 'jammuandkashmir', 'ladakh', 'andamanandnicobarislands', 'lakshadweep'];
 
-    public static function of(string $from, string $to): ?string
+    public static function of(string $from, string $to, string $country = 'IN'): ?string
     {
+        if ($country !== 'IN') {
+            return $country; // Abroad the country is the zone. A rate card line "INT" covers every country without its own line.
+        }
         $p = PostalCode::where('country', 'IN')->whereIn('code', [$from, $to])->get()->keyBy('code');
         $a = $p[$from] ?? null;
         $b = $p[$to] ?? null;

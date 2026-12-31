@@ -13,6 +13,7 @@ class Notification extends TenantModel
     protected $attributes = ['status' => 'queued'];
 
     protected $casts = [
+        'data' => 'array',
         'created_at' => 'immutable_datetime',
         'updated_at' => 'immutable_datetime',
     ];

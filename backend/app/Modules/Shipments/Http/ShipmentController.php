@@ -193,6 +193,7 @@ final class ShipmentController
         $s = Scope::shipments()->findOrFail($id);
         if ($s->provider_confirmed_at && $s->status !== 'cancelled') {
             Documents::label($s);
+            Documents::customs($s);
         }
 
         return Listing::page($r, Document::where('shipment_id', $s->id), Documents::present(...));

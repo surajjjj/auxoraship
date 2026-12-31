@@ -31,6 +31,17 @@ final class SafeUrl
         return $url;
     }
 
+    /** For servers that are not reached over https. Returns the checked address to connect to. */
+    public static function host(string $host, string $field = 'host'): string
+    {
+        if (config('auxoraship.allow_private_urls')) {
+            return $host;
+        }
+        self::check("https://$host/", $field);
+
+        return self::resolve($host)[0] ?? $host;
+    }
+
     /** Pins the checked address, so DNS cannot change between the check and the call. */
     public static function curlOptions(string $url): array
     {

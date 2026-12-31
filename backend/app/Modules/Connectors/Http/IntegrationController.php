@@ -17,6 +17,7 @@ use App\Modules\Connectors\Catalogue;
 use App\Modules\Connectors\Custom\Definition;
 use App\Modules\Connectors\Registry;
 use App\Modules\Connectors\Vault;
+use App\Modules\Files\PullFiles;
 use App\Modules\Orders\PullOrders;
 use App\Support\Actor;
 use App\Support\Audit;
@@ -92,6 +93,11 @@ final class IntegrationController
     {
         $d = $r->validate(['since' => 'nullable|date']);
         $a = IntegrationAccount::where('status', 'active')->findOrFail($id);
+        if (Registry::code($a) === 'sftp') {
+            PullFiles::dispatch($a->id, 'manual');
+
+            return response()->json(['id' => $a->id, 'status' => 'queued', 'total' => 0, 'succeeded' => 0, 'failed' => 0, 'results' => []], 202);
+        }
         if ($a->kind !== 'channel') {
             throw Problem::conflict('nothing_to_sync', 'Only stores have orders to read. Courier tracking is checked every few minutes.');
         }

@@ -24,6 +24,7 @@ use App\Modules\Events\DeliverWebhook;
 use App\Modules\Events\Outbox;
 use App\Modules\Events\ProcessInbound;
 use App\Modules\Events\PublishEvents;
+use App\Modules\Files\PullFiles;
 use App\Modules\Finance\RunReconciliation;
 use App\Modules\Orders\PullOrders;
 use App\Modules\Shipments\BookingService;
@@ -54,8 +55,9 @@ final class Housekeeping
             RunAutomation::dispatch($id);
         }
         foreach (SyncCursor::where('next_poll_at', '<=', now())->pluck('integration_account_id') as $id) {
-            if (IntegrationAccount::whereIn('status', ['active', 'error'])->where('id', $id)->exists()) {
-                PullOrders::dispatch($id);
+            $kind = IntegrationAccount::whereIn('status', ['active', 'error'])->where('id', $id)->value('kind');
+            if ($kind) {
+                $kind === 'service' ? PullFiles::dispatch($id) : PullOrders::dispatch($id);
             }
         }
         // The worker died in the middle of a booking. Nobody knows what the courier did, so it is never sent again.

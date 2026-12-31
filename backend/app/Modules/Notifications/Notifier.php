@@ -3,6 +3,7 @@
 namespace App\Modules\Notifications;
 
 use App\Models\Customer;
+use App\Models\IntegrationAccount;
 use App\Models\Membership;
 use App\Models\MembershipRole;
 use App\Models\Notification;
@@ -11,6 +12,7 @@ use App\Models\OutboxEvent;
 use App\Models\Role;
 use App\Models\Shipment;
 use App\Models\Tenant;
+use App\Modules\Connectors\Registry;
 use App\Modules\Tracking\Tracker;
 use App\Support\Settings;
 use App\Support\Tenancy;
@@ -39,9 +41,35 @@ final class Notifier
             self::team($roles, Templates::fill($title, $e->payload), Templates::fill($link, $e->payload), $e->payload['error'] ?? null);
         }
         $code = self::BUYER[$e->event_type] ?? null;
-        if ($code && Settings::get("notify_buyer.$code") && ($s = Shipment::find($e->payload['shipment_id'] ?? null)) && ! $s->is_test) {
-            self::buyer($s, $code, ['reason' => str_replace('_', ' ', $e->payload['reason'] ?? '')]);
+        $on = $code ? array_keys(array_filter(['email' => Settings::get("notify_buyer.$code"), 'sms' => Settings::get("notify_sms.$code"), 'whatsapp' => Settings::get("notify_whatsapp.$code")])) : [];
+        if ($on && ($s = Shipment::find($e->payload['shipment_id'] ?? null)) && ! $s->is_test) {
+            foreach ($on as $channel) {
+                self::buyer($s, $code, ['reason' => str_replace('_', ' ', $e->payload['reason'] ?? '')], $channel);
+            }
         }
+    }
+
+    private const PROVIDER = ['sms' => 'msg91', 'whatsapp' => 'whatsapp_cloud'];
+
+    public static function account(string $channel): ?IntegrationAccount
+    {
+        return isset(self::PROVIDER[$channel]) ? Registry::active(self::PROVIDER[$channel]) : null;
+    }
+
+    /** What the provider says later: sent, delivered, read or failed. A late "sent" never replaces "read". */
+    public static function delivered(array $updates): int
+    {
+        $n = 0;
+        $rank = ['queued' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3, 'failed' => 4];
+        foreach ($updates as $u) {
+            $x = Notification::where('provider_message_id', $u['message_id'])->first();
+            if ($x && ($rank[$u['status']] ?? -1) > ($rank[$x->status] ?? 9)) {
+                $x->update(['status' => $u['status'], 'error' => $u['error']]);
+                $n++;
+            }
+        }
+
+        return $n;
     }
 
     public static function team(array $roles, string $title, string $link, ?string $body = null): void
@@ -65,17 +93,20 @@ final class Notifier
         $address = $order->orderAddresses->firstWhere('type', 'shipping');
         $data = $extra + ['order_number' => $order->order_number, 'name' => $address?->name, 'brand' => Tenant::find(Tenancy::require())->name, 'courier' => $s->courierService?->name, 'tracking_url' => Tracker::publicUrl($s),
             'cod_line' => $s->cod_amount_minor ? 'Please keep '.number_format($s->cod_amount_minor / 100, 2).' '.$s->currency.' ready.' : ''];
+        $email = $channel === 'email';
+        $to = $email ? $customer?->email : $customer?->phone_e164;
         $problem = match (true) {
-            $channel === 'sms', $channel === 'whatsapp' => strtoupper($channel).' is not connected on this server.',
-            ! self::emailConnected() => 'Email is not connected on this server.',
-            ! $customer?->email => 'The buyer has no email address.',
-            ! $t || $t->status !== 'approved' => 'There is no approved template.',
+            $email && ! self::emailConnected() => 'Email is not connected on this server.',
+            ! $email && ! self::account($channel) => ($channel === 'sms' ? 'SMS' : 'WhatsApp').' is not connected. Add it under Integrations.',
+            ! $to => $email ? 'The buyer has no email address.' : 'The buyer has no phone number.',
+            ! $t || $t->status !== 'approved' || (! $email && ! $t->provider_template_id) => 'There is no approved template.',
             default => null,
         };
         $n = Notification::create(['template_id' => $t?->id, 'customer_id' => $customer?->id, 'shipment_id' => $s->id, 'channel' => $channel, 'purpose' => 'transactional', 'status' => $problem ? 'suppressed' : 'queued', 'error' => $problem,
-            'recipient' => $customer?->email, 'title' => $t ? Templates::fill($t->subject, $data) : $code, 'body' => $t ? Templates::fill($t->body, $data) : null]);
+            'recipient' => $to, 'title' => $t?->subject ? Templates::fill($t->subject, $data) : $code, 'body' => $t ? Templates::fill($t->body, $data) : null,
+            'data' => $t && ! $email ? array_combine($w = Templates::words($t->body), array_map(fn ($k) => (string) ($data[$k] ?? ''), $w)) : null]);
         if (! $problem) {
-            SendEmail::dispatch($n->id);
+            $email ? SendEmail::dispatch($n->id) : SendText::dispatch($n->id);
         }
 
         return $n;

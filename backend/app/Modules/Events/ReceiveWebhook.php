@@ -15,6 +15,19 @@ use Illuminate\Support\Str;
 /** Saves the message first and answers at once. The work happens in a queue. */
 final class ReceiveWebhook
 {
+    /** Meta asks once whether this address is ours: it sends the secret as "verify token" and wants its challenge back. */
+    public function hello(Request $r, string $token)
+    {
+        $row = DB::selectOne('select * from resolve_inbound_endpoint(?)', [$token]) ?? throw Problem::notFound('Webhook address');
+        $ok = Tenancy::run($row->tenant_id, function () use ($r, $row) {
+            $secret = (string) Vault::get(IntegrationAccount::findOrFail($row->account_id), 'webhook_secret');
+
+            return $secret !== '' && $r->query('hub_mode') === 'subscribe' && hash_equals($secret, (string) $r->query('hub_verify_token'));
+        });
+
+        return $ok ? response((string) $r->query('hub_challenge'), 200, ['Content-Type' => 'text/plain']) : throw new Problem(403, 'bad_signature', 'The verify token is wrong.');
+    }
+
     public function __invoke(Request $r, string $token)
     {
         $row = DB::selectOne('select * from resolve_inbound_endpoint(?)', [$token]) ?? throw Problem::notFound('Webhook address');
@@ -28,7 +41,7 @@ final class ReceiveWebhook
 
         return Tenancy::run($row->tenant_id, function () use ($r, $row, $body) {
             $a = IntegrationAccount::findOrFail($row->account_id);
-            $adapter = $a->kind === 'courier' ? Registry::courier($a) : Registry::channel($a);
+            $adapter = Registry::adapter($a);
             $headers = $r->headers->all();
             $secret = (string) Vault::get($a, 'webhook_secret');
             $valid = $secret !== '' && $adapter->verifyWebhook($headers, $body, $secret);

@@ -8,6 +8,7 @@ use App\Models\CodRemittanceLine;
 use App\Models\CourierInvoice;
 use App\Models\CourierInvoiceLine;
 use App\Models\Document;
+use App\Models\EInvoice;
 use App\Models\IntegrationAccount;
 use App\Models\Invoice;
 use App\Models\LedgerAccount;
@@ -20,8 +21,10 @@ use App\Models\Refund;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Models\WeightDiscrepancy;
+use App\Modules\Connectors\Registry;
 use App\Modules\Files\Http\FileController;
 use App\Modules\Finance\Billing;
+use App\Modules\Finance\EInvoicing;
 use App\Modules\Finance\Invoicing;
 use App\Modules\Finance\Ledger;
 use App\Modules\Finance\RunReconciliation;
@@ -248,7 +251,7 @@ final class FinanceController
 
     private static function invoice(Invoice $i): array
     {
-        return $i->only('id', 'number', 'financial_year', 'type', 'order_id', 'issued_on', 'place_of_supply', 'currency', 'taxable_minor', 'cgst_minor', 'sgst_minor', 'igst_minor', 'total_minor', 'status', 'created_at') + ['order_number' => $i->order?->order_number, 'document' => $i->document_id ? Documents::present(Document::findOrFail($i->document_id)) : null];
+        return $i->only('id', 'number', 'financial_year', 'type', 'order_id', 'issued_on', 'place_of_supply', 'currency', 'taxable_minor', 'cgst_minor', 'sgst_minor', 'igst_minor', 'total_minor', 'status', 'created_at') + ['order_number' => $i->order?->order_number, 'e_invoice' => ($e = EInvoice::where('invoice_id', $i->id)->first()) ? $e->only('status', 'irn', 'ack_number', 'ack_at', 'error', 'cancelled_at') : null, 'e_invoice_needed' => ! $e && EInvoicing::needed($i), 'document' => $i->document_id ? Documents::present(Document::findOrFail($i->document_id)) : null];
     }
 
     public function invoices(Request $r)
@@ -259,9 +262,30 @@ final class FinanceController
     public function makeInvoice(string $id)
     {
         $i = Invoicing::forOrder(Order::findOrFail($id));
+        if (EInvoicing::needed($i) && Registry::active('cleartax')) {
+            EInvoicing::register($i);
+        }
         Invoicing::document($i);
 
         return response()->json(self::invoice($i->refresh()), 201);
+    }
+
+    public function registerInvoice(string $id)
+    {
+        $i = Invoice::findOrFail($id);
+        EInvoicing::register($i);
+        Invoicing::document($i->refresh());
+
+        return response()->json(self::invoice($i->refresh()));
+    }
+
+    public function cancelRegistration(Request $r, string $id)
+    {
+        $d = $r->validate(['reason' => 'required|in:1,2,3,4', 'text' => 'required|string|max:100']);
+        $i = Invoice::findOrFail($id);
+        EInvoicing::cancel($i, $d['reason'], $d['text']);
+
+        return response()->json(self::invoice($i->refresh()));
     }
 
     public function creditNote(string $id)

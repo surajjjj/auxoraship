@@ -29,7 +29,7 @@ final class RateEngine
     }
 
     /**
-     * @param  array  $q  {from, to, packages, payment_method, cod_minor, value_minor, currency, direction, order_id?, shipment?}
+     * @param  array  $q  {from, to, packages, payment_method, cod_minor, value_minor, currency, direction, to_country?, order_id?, shipment?}
      * @param  callable(CourierService): ?array|null  $payload  builds the full shipment for couriers that price only a full address
      */
     public static function compare(array $q, ?callable $payload = null): RateRequest
@@ -41,8 +41,9 @@ final class RateEngine
 
         $accounts = IntegrationAccount::where('kind', 'courier')->where('status', 'active')->when($actor->type === 'api_client', fn ($x) => $x->where('environment', $actor->environment))->get();
         $services = CourierService::whereIn('integration_account_id', $accounts->pluck('id'))->where('is_enabled', true)->get();
-        $zone = Zone::of($q['from'], $q['to']);
-        $remote = Zone::remote($q['to']);
+        $abroad = ($q['to_country'] ?? 'IN') !== 'IN';
+        $zone = Zone::of($q['from'], $q['to'], $q['to_country'] ?? 'IN');
+        $remote = ! $abroad && Zone::remote($q['to']);
         $base = ['rate_request_id' => $req->id, 'currency' => $q['currency']];
 
         foreach ($accounts as $a) {
@@ -50,8 +51,12 @@ final class RateEngine
             $fit = collect();
             $grams = [];
             foreach ($mine as $s) {
+                if (! $abroad && $s->mode === 'international') {
+                    continue;
+                }
                 $grams[$s->provider_service_code] = self::chargeable($q['packages'], $s->volumetric_divisor);
                 $why = match (true) {
+                    $abroad && $s->mode !== 'international' => 'This service delivers only inside India.',
                     $q['payment_method'] === 'cod' && $q['direction'] === 'forward' && ! $s->supports_cod => 'This service does not take COD.',
                     $q['direction'] === 'reverse' && ! $s->supports_reverse => 'This service does not take return pickups.',
                     count($q['packages']) > 1 && ! $s->supports_multi_package => 'This service takes one box for each shipment.',
@@ -63,7 +68,7 @@ final class RateEngine
             if ($fit->isEmpty()) {
                 continue;
             }
-            $r = Registry::safely($a, fn () => Registry::courier($a)->rates(['services' => $fit->pluck('provider_service_code')->all(), 'chargeable_g' => $grams, 'from' => $q['from'], 'to' => $q['to'], 'payment_method' => $q['payment_method'], 'cod_minor' => $q['cod_minor'],
+            $r = Registry::safely($a, fn () => Registry::courier($a)->rates(['services' => $fit->pluck('provider_service_code')->all(), 'chargeable_g' => $grams, 'from' => $q['from'], 'to' => $q['to'], 'to_country' => $q['to_country'] ?? 'IN', 'payment_method' => $q['payment_method'], 'cod_minor' => $q['cod_minor'],
                 'value_minor' => $q['value_minor'], 'direction' => $q['direction'], 'packages' => $q['packages'], 'shipment' => $payload ? $payload($fit->first()) : null]));
             $by = collect($r->data['quotes'] ?? [])->keyBy('service_code');
             foreach ($fit as $s) {
@@ -139,7 +144,7 @@ final class RateEngine
         $services = CourierService::with('courier', 'integrationAccount')->whereIn('id', RateQuote::where('rate_request_id', $req->id)->select('courier_service_id'))->get()->keyBy('id');
         $rank = ['quoted' => 0, 'not_serviceable' => 1, 'error' => 2];
 
-        return ['id' => $req->id, 'actual_weight_g' => $req->actual_weight_g, 'volumetric_weight_g' => $req->volumetric_weight_g, 'zone' => Zone::of($req->origin_postal, $req->destination_postal),
+        return ['id' => $req->id, 'actual_weight_g' => $req->actual_weight_g, 'volumetric_weight_g' => $req->volumetric_weight_g, 'zone' => Zone::of($req->origin_postal, $req->destination_postal, $req->destination_country),
             'quotes' => RateQuote::where('rate_request_id', $req->id)->get()->sortBy(fn ($x) => [$rank[$x->status], -(float) $x->score, $x->total_minor])->values()->map(function ($x) use ($services) {
                 $s = $services[$x->courier_service_id];
 

@@ -7,11 +7,13 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "bacon/bacon-qr-code": "^3.0",
         "barryvdh/laravel-dompdf": "^3.1",
         "dompdf/dompdf": "^3.1",
         "laravel/framework": "^13.17",
         "laravel/horizon": "^5.52",
         "laravel/tinker": "^3.0",
+        "phpseclib/phpseclib": "^3.0",
         "picqer/php-barcode-generator": "^3.4",
         "setasign/fpdf": "^1.9",
         "setasign/fpdi": "^2.6"

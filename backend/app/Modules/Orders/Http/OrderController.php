@@ -79,7 +79,8 @@ final class OrderController
         $o = Scope::orders()->findOrFail($id);
         $d = $r->validate(['shipping_address' => 'sometimes|array', 'shipping_address.name' => 'sometimes|required|string|max:200', 'shipping_address.phone' => 'nullable|string|max:30', 'shipping_address.line1' => 'sometimes|required|string|max:500', 'shipping_address.line2' => 'nullable|string|max:500', 'shipping_address.landmark' => 'nullable|string|max:200',
             'shipping_address.city' => 'nullable|string|max:120', 'shipping_address.state' => 'nullable|string|max:120', 'shipping_address.postal_code' => 'nullable|string|max:20', 'shipping_address.country' => 'sometimes|required|string|size:2',
-            'warehouse_id' => 'sometimes|required|uuid', 'tags' => 'sometimes|array|max:50', 'tags.*' => 'string|max:60', 'notes' => 'nullable|string|max:2000', 'cod_amount_minor' => 'sometimes|required|integer|min:0']);
+            'warehouse_id' => 'sometimes|required|uuid', 'tags' => 'sometimes|array|max:50', 'tags.*' => 'string|max:60', 'notes' => 'nullable|string|max:2000', 'cod_amount_minor' => 'sometimes|required|integer|min:0', 'buyer_gstin' => ['nullable', 'regex:'.OrderIngestor::GSTIN],
+            'customs' => 'sometimes|nullable|array:purpose,terms,description', 'customs.purpose' => 'nullable|in:sale,gift,sample,return,repair', 'customs.terms' => 'nullable|in:DAP,DDP', 'customs.description' => 'nullable|string|max:100']);
         if (isset($d['warehouse_id'])) {
             Scope::warehouse($d['warehouse_id']);
         }

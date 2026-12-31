@@ -42,7 +42,7 @@ final class InventoryController
 
     private static function product(Product $p): array
     {
-        return $p->only('id', 'name', 'brand', 'category', 'hsn_code', 'tax_rate_bp', 'is_active', 'created_at') + ['skus' => $p->skus->map(fn ($s) => $s->only('id', 'code', 'barcode', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'cost_minor') + ['available' => Stock::available($s->id)])];
+        return $p->only('id', 'name', 'brand', 'category', 'hsn_code', 'tax_rate_bp', 'origin_country', 'customs_description', 'is_active', 'created_at') + ['skus' => $p->skus->map(fn ($s) => $s->only('id', 'code', 'barcode', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'cost_minor') + ['available' => Stock::available($s->id)])];
     }
 
     public function products(Request $r)
@@ -56,7 +56,7 @@ final class InventoryController
         return Listing::page($r, $q, self::product(...), ['created_at' => 'created_at', 'name' => 'name']);
     }
 
-    private const PRODUCT = ['name' => 'required|string|max:300', 'brand' => 'nullable|string|max:120', 'category' => 'nullable|string|max:120', 'hsn_code' => 'nullable|string|max:20', 'tax_rate_bp' => 'nullable|integer|min:0|max:5000', 'is_active' => 'boolean', 'skus' => 'required|array|min:1|max:200',
+    private const PRODUCT = ['name' => 'required|string|max:300', 'brand' => 'nullable|string|max:120', 'category' => 'nullable|string|max:120', 'hsn_code' => 'nullable|string|max:20', 'tax_rate_bp' => 'nullable|integer|min:0|max:5000', 'origin_country' => 'nullable|string|size:2|uppercase', 'customs_description' => 'nullable|string|max:100', 'is_active' => 'boolean', 'skus' => 'required|array|min:1|max:200',
         'skus.*.code' => 'required|string|max:120|distinct', 'skus.*.barcode' => 'nullable|string|max:120', 'skus.*.weight_g' => 'nullable|integer|min:1|max:1000000', 'skus.*.length_mm' => 'nullable|integer|min:1|max:100000', 'skus.*.width_mm' => 'nullable|integer|min:1|max:100000', 'skus.*.height_mm' => 'nullable|integer|min:1|max:100000', 'skus.*.cost_minor' => 'nullable|integer|min:0'];
 
     public function storeProduct(Request $r)

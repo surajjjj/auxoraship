@@ -29,16 +29,17 @@ final class RateController
     {
         $d = $r->validate(self::PACKAGES + ['order_id' => 'nullable|uuid', 'origin.postal_code' => 'required|string|max:12', 'origin.country' => 'required|string|size:2', 'destination.postal_code' => 'required|string|max:12', 'destination.country' => 'required|string|size:2',
             'payment_method' => 'required|in:prepaid,cod', 'cod_amount_minor' => 'nullable|integer|min:0', 'declared_value_minor' => 'required|integer|min:0', 'currency' => 'required|string|size:3', 'direction' => 'nullable|in:forward,reverse']);
-        if (strtoupper($d['origin']['country']) !== 'IN' || strtoupper($d['destination']['country']) !== 'IN') {
-            throw Problem::conflict('country_not_available', 'Only shipments inside India can be compared right now. No connected courier has an international service yet.');
+        $country = strtoupper($d['destination']['country']);
+        if (strtoupper($d['origin']['country']) !== 'IN') {
+            throw Problem::conflict('country_not_available', 'Parcels can start only in India.');
         }
-        foreach (['origin', 'destination'] as $f) {
+        foreach ($country === 'IN' ? ['origin', 'destination'] : ['origin'] as $f) {
             if (! preg_match('/^[1-9]\d{5}$/', $d[$f]['postal_code'])) {
                 throw Problem::invalid("$f.postal_code", 'A pincode has 6 digits.');
             }
         }
         $order = isset($d['order_id']) ? Scope::orders()->findOrFail($d['order_id']) : null;
-        $req = RateEngine::compare(['order_id' => $order?->id, 'from' => $d['origin']['postal_code'], 'to' => $d['destination']['postal_code'], 'packages' => array_map(fn ($p) => array_intersect_key($p, array_flip(['weight_g', 'length_mm', 'width_mm', 'height_mm'])), $d['packages']),
+        $req = RateEngine::compare(['order_id' => $order?->id, 'from' => $d['origin']['postal_code'], 'to' => $d['destination']['postal_code'], 'to_country' => $country, 'packages' => array_map(fn ($p) => array_intersect_key($p, array_flip(['weight_g', 'length_mm', 'width_mm', 'height_mm'])), $d['packages']),
             'payment_method' => $d['payment_method'], 'cod_minor' => $d['payment_method'] === 'cod' ? ($d['cod_amount_minor'] ?? $d['declared_value_minor']) : 0, 'value_minor' => $d['declared_value_minor'], 'currency' => $d['currency'], 'direction' => $d['direction'] ?? 'forward']);
         $s = Allocator::suggest($req, $order);
 
@@ -158,7 +159,7 @@ final class RateController
     private function saveCard(RateCard $c, Request $r, int $status)
     {
         $d = $r->validate(['name' => 'required|string|max:120', 'courier_service_id' => 'required|uuid', 'currency' => 'string|size:3', 'valid_from' => 'required|date', 'valid_to' => 'nullable|date|after_or_equal:valid_from', 'fuel_bp' => 'integer|min:0|max:10000', 'gst_bp' => 'required|integer|min:0|max:5000', 'cod_fixed_minor' => 'integer|min:0', 'cod_bp' => 'integer|min:0|max:5000',
-            'slabs' => 'array|max:500', 'slabs.*.zone' => 'required|in:A,B,C,D,E', 'slabs.*.direction' => 'required|in:forward,reverse,rto', 'slabs.*.base_weight_g' => 'required|integer|min:1', 'slabs.*.base_price_minor' => 'required|integer|min:0', 'slabs.*.step_weight_g' => 'required|integer|min:1', 'slabs.*.step_price_minor' => 'required|integer|min:0',
+            'slabs' => 'array|max:500', 'slabs.*.zone' => ['required', 'regex:/^([A-E]|INT|[A-Z]{2})$/'], 'slabs.*.direction' => 'required|in:forward,reverse,rto', 'slabs.*.base_weight_g' => 'required|integer|min:1', 'slabs.*.base_price_minor' => 'required|integer|min:0', 'slabs.*.step_weight_g' => 'required|integer|min:1', 'slabs.*.step_price_minor' => 'required|integer|min:0',
             'surcharges' => 'array|max:50', 'surcharges.*.code' => 'required|string|max:60|distinct', 'surcharges.*.calculation' => 'required|in:fixed,percent,per_kg', 'surcharges.*.value' => 'required|integer|min:0', 'surcharges.*.condition' => 'nullable|array']);
 
         return DB::transaction(function () use ($c, $d, $status) {
@@ -213,9 +214,9 @@ final class RateController
 
     public function tryCard(Request $r, string $id)
     {
-        $d = $r->validate(['from' => 'required|digits:6', 'to' => 'required|digits:6', 'weight_g' => 'required|integer|min:1', 'cod_minor' => 'integer|min:0', 'direction' => 'in:forward,reverse,rto']);
-        $z = Zone::of($d['from'], $d['to']);
+        $d = $r->validate(['from' => 'required|digits:6', 'to' => 'required_without:to_country|nullable|digits:6', 'to_country' => 'nullable|string|size:2', 'weight_g' => 'required|integer|min:1', 'cod_minor' => 'integer|min:0', 'direction' => 'in:forward,reverse,rto']);
+        $z = Zone::of($d['from'], $d['to'] ?? '', strtoupper($d['to_country'] ?? 'IN'));
 
-        return response()->json(['zone' => $z, 'price' => CardPricer::price(RateCard::findOrFail($id), $z, $d['direction'] ?? 'forward', $d['weight_g'], $d['cod_minor'] ?? 0, Zone::remote($d['to']))]);
+        return response()->json(['zone' => $z, 'price' => CardPricer::price(RateCard::findOrFail($id), $z, $d['direction'] ?? 'forward', $d['weight_g'], $d['cod_minor'] ?? 0, Zone::remote($d['to'] ?? ''))]);
     }
 }
