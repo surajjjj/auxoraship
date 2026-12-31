@@ -16,7 +16,7 @@ const NAV: [string, [string, string, string][]][] = [
   ["Ship", [["/orders", "Orders", "orders:read"], ["/shipments", "Shipments", "shipments:read"], ["/pickups", "Pickups and manifests", "shipments:read"], ["/couriers", "Compare couriers", "rates:read"], ["/tracking", "Tracking", "tracking:read"], ["/pack", "Pack station", "shipments:write"]]],
   ["Resolve", [["/ndr", "NDR", "ndr:read"], ["/rto", "RTO", "ndr:read"], ["/returns", "Returns", "returns:read"]]],
   ["Stock", [["/warehouse", "Warehouse", "inventory:read"], ["/inventory", "Inventory", "inventory:read"]]],
-  ["Money", [["/cod", "COD", "finance:read"], ["/finance", "Finance", "finance:read"], ["/invoices", "Invoices", "finance:read"], ["/reconciliation", "Reconciliation", "finance:read"]]],
+  ["Money", [["/wallet", "Wallet", "finance:read"], ["/cod", "COD", "finance:read"], ["/finance", "Finance", "finance:read"], ["/invoices", "Invoices", "finance:read"], ["/reconciliation", "Reconciliation", "finance:read"]]],
   ["Improve", [["/automation", "Automation", "automation:read"], ["/reports", "Reports", "analytics:read"], ["/insights", "AI analytics", "analytics:read"]]],
   ["Set up", [["/imports", "File imports", ""], ["/team", "Team", "admin:read"], ["/permissions", "Permissions", "admin:read"], ["/settings", "Settings", "admin:read integrations:read webhooks:read"]]],
 ];
@@ -45,7 +45,7 @@ function Frame({ me, can, path, menu, setMenu, children }: { me: Me; can: (s: st
       <nav className={`side ${menu ? "open" : ""}`} aria-label="Main">
         <Logo />
         <div className="side-list">
-          {NAV.map(([group, items]) => { const l = items.filter((i) => can(i[2])); return l.length > 0 && <section key={group}>{group && <b>{group}</b>}{l.map(([href, name]) => item(href, name))}</section>; })}
+          {NAV.map(([group, items]) => { const l = items.filter((i) => can(i[2]) && (i[0] !== "/wallet" || me.wallet_on)); return l.length > 0 && <section key={group}>{group && <b>{group}</b>}{l.map(([href, name]) => item(href, name))}</section>; })}
           {me.user.is_platform_admin && <section><b>Auxoraship</b>{item("/platform", "Platform")}</section>}
         </div>
         <div className="side-foot"><button aria-label={rail ? "Show the menu names" : "Make the menu small"} onClick={() => { setRail(!rail); try { localStorage.setItem("ax:rail", rail ? "0" : "1"); } catch { /* The browser keeps nothing. */ } }}><Icon n="rail" /><span>Small menu</span></button></div>

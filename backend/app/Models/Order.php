@@ -26,6 +26,7 @@ class Order extends TenantModel
         'cancelled_at' => 'immutable_datetime',
         'tags' => PgArray::class,
         'customs' => 'array',
+        'store_shipment' => 'array',
         'created_at' => 'immutable_datetime',
         'updated_at' => 'immutable_datetime',
     ];

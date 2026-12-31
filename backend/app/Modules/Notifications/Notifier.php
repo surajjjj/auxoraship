@@ -30,7 +30,7 @@ final class Notifier
         'weight_discrepancy.opened' => ['Courier charged more weight for {{awb}}', '/finance?tab=weight', ['owner', 'admin', 'finance']],
         'reconciliation.mismatch_found' => ['Reconciliation found {{count}} differences', '/reconciliation', ['owner', 'admin', 'finance']],
         'automation.run_failed' => ['Automation "{{rule}}" failed', '/automation', ['owner', 'admin']],
-        'wallet.low_balance' => ['{{label}} wallet is low', '/finance', ['owner', 'admin', 'finance']],
+        'wallet.low_balance' => ['{{label}} wallet is low', '/wallet', ['owner', 'admin', 'finance']],
     ];
 
     private const BUYER = ['tracking.out_for_delivery' => 'out_for_delivery', 'tracking.delivered' => 'delivered', 'ndr.opened' => 'ndr'];

@@ -31,6 +31,9 @@ final class OrderIngestor
         'total_minor' => 'required|integer|min:0|max:100000000000', 'cod_amount_minor' => 'nullable|integer|min:0', 'warehouse_id' => 'nullable|uuid', 'tags' => 'nullable|array|max:50', 'tags.*' => 'string|max:60', 'notes' => 'nullable|string|max:2000', 'customs' => 'nullable|array:purpose,terms,description', 'customs.purpose' => 'nullable|in:sale,gift,sample,return,repair', 'customs.terms' => 'nullable|in:DAP,DDP', 'customs.description' => 'nullable|string|max:100', 'buyer_gstin' => ['nullable', 'string', 'regex:'.self::GSTIN],
         'shipping_address' => 'required|array', 'shipping_address.name' => 'required|string|max:200', 'shipping_address.phone' => 'nullable|string|max:30', 'shipping_address.email' => 'nullable|string|max:190', 'shipping_address.line1' => 'required|string|max:500', 'shipping_address.line2' => 'nullable|string|max:500',
         'shipping_address.landmark' => 'nullable|string|max:200', 'shipping_address.city' => 'nullable|string|max:120', 'shipping_address.state' => 'nullable|string|max:120', 'shipping_address.postal_code' => 'nullable|string|max:20', 'shipping_address.country' => 'required|string|size:2',
+        // Only for stores that ship the order themselves. It then shows here, and no courier can be booked for it.
+        'store_shipment' => 'nullable|array:state,by,courier,awb,url,note', 'store_shipment.state' => 'required_with:store_shipment|in:waiting,shipped,out,delivered,returning,returned', 'store_shipment.by' => 'nullable|string|max:60', 'store_shipment.courier' => 'nullable|string|max:120',
+        'store_shipment.awb' => 'nullable|string|max:100', 'store_shipment.url' => 'nullable|url:https|max:500', 'store_shipment.note' => 'nullable|string|max:300',
         'billing_address' => 'nullable|array', 'billing_address.name' => 'required_with:billing_address|string|max:200', 'billing_address.line1' => 'required_with:billing_address|string|max:500', 'billing_address.country' => 'required_with:billing_address|string|size:2',
         'items' => 'required|array|min:1|max:500', 'items.*.external_item_id' => 'required|string|max:190|distinct', 'items.*.sku' => 'nullable|string|max:190', 'items.*.name' => 'required|string|max:500', 'items.*.quantity' => 'required|integer|min:1|max:100000',
         'items.*.unit_price_minor' => 'required|integer|min:0', 'items.*.discount_minor' => 'nullable|integer|min:0', 'items.*.tax_minor' => 'nullable|integer|min:0', 'items.*.total_minor' => 'nullable|integer|min:0', 'items.*.hsn_code' => 'nullable|string|max:20',
@@ -62,7 +65,7 @@ final class OrderIngestor
             }
             $customer = self::customer($o['shipping_address'], ! $order);
             $money = ['payment_method' => $o['payment_method'], 'payment_status' => $o['payment_status'] ?? ($o['payment_method'] === 'prepaid' ? 'paid' : 'pending'), 'subtotal_minor' => (int) ($o['subtotal_minor'] ?? $total), 'discount_minor' => (int) ($o['discount_minor'] ?? 0),
-                'shipping_minor' => (int) ($o['shipping_minor'] ?? 0), 'tax_minor' => (int) ($o['tax_minor'] ?? 0), 'total_minor' => $total, 'cod_amount_minor' => $cod, 'source_updated_at' => $o['source_updated_at'], 'source_version' => $o['source_version'] ?? null];
+                'shipping_minor' => (int) ($o['shipping_minor'] ?? 0), 'tax_minor' => (int) ($o['tax_minor'] ?? 0), 'total_minor' => $total, 'cod_amount_minor' => $cod, 'source_updated_at' => $o['source_updated_at'], 'source_version' => $o['source_version'] ?? null, 'store_shipment' => $o['store_shipment'] ?? null];
 
             if (! $order) {
                 $order = Order::create($money + ['sales_channel_id' => $channel->id, 'customer_id' => $customer?->id, 'external_order_id' => $o['external_order_id'], 'order_number' => $o['order_number'] ?? $o['external_order_id'], 'currency' => strtoupper($o['currency']),
@@ -115,6 +118,7 @@ final class OrderIngestor
                 $cod = min($order->cod_amount_minor, $total);
                 $money = ['cod_amount_minor' => $cod, 'payment_method' => $cod === 0 ? 'prepaid' : ($cod < $total ? 'partial_cod' : 'cod'), 'payment_status' => $order->payment_status] + $money;
             }
+            $before = $order->store_shipment;
             $order->update($money + ['customer_id' => $customer?->id ?? $order->customer_id]);
             Stock::release($order);
             self::address($order, 'shipping', $o['shipping_address']);
@@ -124,7 +128,12 @@ final class OrderIngestor
                 OrderService::settle($order);
                 Stock::reserve($order);
             }
-            self::event($order, 'updated', null, null, $source);
+            $now = $order->store_shipment;
+            if ($now && ($now['state'] !== ($before['state'] ?? null) || ($now['awb'] ?? null) !== ($before['awb'] ?? null))) {
+                self::event($order, 'store_shipment', null, null, $source, ['reason' => implode(', ', array_filter([ucfirst($now['state']), $now['courier'] ?? null, $now['awb'] ?? null]))]);
+            } else {
+                self::event($order, 'updated', null, null, $source);
+            }
             self::log($order, 'read', 'succeeded', $o);
             Outbox::emit('order.updated', $order, OrderView::event($order));
 

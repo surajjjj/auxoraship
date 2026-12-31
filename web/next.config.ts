@@ -21,6 +21,13 @@ const nextConfig: NextConfig = {
         { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'${process.env.NODE_ENV === "development" ? " ws:" : ""}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` },
       ],
     }, {
+      // Only this page may load the payment window of Razorpay. The panel opens it with a full page load, so these rules apply.
+      source: "/pay/:path*",
+      headers: [
+        { key: "Permissions-Policy", value: "geolocation=(), microphone=(), payment=(self \"https://api.razorpay.com\" \"https://checkout.razorpay.com\")" },
+        { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://cdn.razorpay.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.razorpay.com; font-src 'self'; connect-src 'self' https://*.razorpay.com${process.env.NODE_ENV === "development" ? " ws:" : ""}; frame-src https://api.razorpay.com https://checkout.razorpay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://api.razorpay.com` },
+      ],
+    }, {
       // The address holds a one-time code from the provider. It must not travel on to another page.
       source: "/connect/callback",
       headers: [{ key: "Referrer-Policy", value: "no-referrer" }],

@@ -20,6 +20,7 @@ use App\Modules\Events\Outbox;
 use App\Modules\Finance\Billing;
 use App\Modules\Inventory\Stock;
 use App\Modules\Orders\OrderIngestor;
+use App\Modules\Prepaid\Prepaid;
 use App\Support\Problem;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -237,6 +238,7 @@ final class Importer
 
     private static function rate_card(ImportJob $job, array $data, array $o): int
     {
+        Prepaid::guardPrices();
         $card = RateCard::where('status', 'draft')->findOrFail($o['rate_card_id'] ?? '');
 
         return self::each($job, $data, function ($r) use ($card) {

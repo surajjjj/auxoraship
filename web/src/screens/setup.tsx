@@ -3,6 +3,7 @@
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { PlatformWallets } from "./wallet";
 import { Builder, Channels, Connections } from "./integrations";
 import { api, useGet, type Row } from "@/lib/api";
 import { day, label, num, time } from "@/lib/format";
@@ -88,7 +89,7 @@ export function Security() {
 }
 
 export function Platform() {
-  return <><Head title="Platform" sub="For the people who run Auxoraship." /><Tabs tabs={[{ id: "companies", label: "Companies", body: () => <Companies /> }, { id: "apps", label: "One-click setup", body: () => <OneClick /> }, { id: "health", label: "Server health", body: () => <Health /> }]} /></>;
+  return <><Head title="Platform" sub="For the people who run Auxoraship." /><Tabs tabs={[{ id: "companies", label: "Companies", body: () => <Companies /> }, { id: "wallets", label: "Wallets", body: () => <PlatformWallets /> }, { id: "apps", label: "One-click setup", body: () => <OneClick /> }, { id: "health", label: "Server health", body: () => <Health /> }]} /></>;
 }
 function Health() {
   const h = useGet("/panel/platform/health", 60000);

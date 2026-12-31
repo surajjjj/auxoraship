@@ -4,6 +4,7 @@ use App\Modules\Connectors\Http\OneClickController;
 use App\Modules\Events\ReceiveWebhook;
 use App\Modules\Files\Http\FileController;
 use App\Modules\OAuth\OAuthController;
+use App\Modules\Prepaid\Http\WalletController;
 use App\Modules\Tracking\Http\PublicController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,9 @@ Route::middleware('throttle:60,1')->group(function () {
 
 // A WooCommerce store sends its new key here after the owner clicked Approve. The unguessable attempt number is the proof.
 Route::post('public/connect/woocommerce', [OneClickController::class, 'woocommerce'])->middleware('throttle:60,1');
+
+// Razorpay says that a recharge is paid. The signature proves the sender.
+Route::post('public/razorpay', [WalletController::class, 'webhook'])->middleware('throttle:300,1');
 
 Route::get('public/track/{token}', [PublicController::class, 'show'])->middleware('throttle:60,1');
 Route::post('public/track/{token}/ask', [PublicController::class, 'ask'])->middleware('throttle:6,1');

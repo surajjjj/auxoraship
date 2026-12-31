@@ -20,6 +20,7 @@ use App\Modules\Connectors\Registry;
 use App\Modules\Connectors\Vault;
 use App\Modules\Files\PullFiles;
 use App\Modules\Orders\PullOrders;
+use App\Modules\Prepaid\Prepaid;
 use App\Support\Actor;
 use App\Support\Audit;
 use App\Support\Listing;
@@ -180,6 +181,9 @@ final class IntegrationController
     public function customStore(Request $r)
     {
         $c = new CustomConnector($r->validate(['name' => 'required|string|max:120', 'kind' => 'required|in:channel,courier']));
+        if ($c->kind === 'courier') {
+            Prepaid::guardPrices();
+        }
         Audit::save('custom_connector.created', $c);
 
         return response()->json(self::custom($c->refresh(), true), 201);

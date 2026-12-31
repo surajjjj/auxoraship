@@ -8,6 +8,8 @@ use App\Models\IntegrationAccount;
 use App\Models\RateQuote;
 use App\Models\RateRequest;
 use App\Modules\Connectors\Registry;
+use App\Modules\Prepaid\Prepaid;
+use App\Modules\Prepaid\Rules;
 use App\Support\Actor;
 use App\Support\Settings;
 
@@ -142,13 +144,16 @@ final class RateEngine
     public static function present(RateRequest $req): array
     {
         $services = CourierService::with('courier', 'integrationAccount')->whereIn('id', RateQuote::where('rate_request_id', $req->id)->select('courier_service_id'))->get()->keyBy('id');
+        $wallet = Prepaid::summary();
+        $rules = $wallet ? Rules::get() : null;
         $rank = ['quoted' => 0, 'not_serviceable' => 1, 'error' => 2];
 
-        return ['id' => $req->id, 'actual_weight_g' => $req->actual_weight_g, 'volumetric_weight_g' => $req->volumetric_weight_g, 'zone' => Zone::of($req->origin_postal, $req->destination_postal, $req->destination_country),
-            'quotes' => RateQuote::where('rate_request_id', $req->id)->get()->sortBy(fn ($x) => [$rank[$x->status], -(float) $x->score, $x->total_minor])->values()->map(function ($x) use ($services) {
+        return ['id' => $req->id, 'actual_weight_g' => $req->actual_weight_g, 'volumetric_weight_g' => $req->volumetric_weight_g, 'zone' => Zone::of($req->origin_postal, $req->destination_postal, $req->destination_country), 'wallet' => $wallet,
+            'quotes' => RateQuote::where('rate_request_id', $req->id)->get()->sortBy(fn ($x) => [$rank[$x->status], -(float) $x->score, $x->total_minor])->values()->map(function ($x) use ($services, $rules) {
                 $s = $services[$x->courier_service_id];
 
                 return $x->only('id', 'courier_service_id', 'source', 'status', 'chargeable_weight_g', 'freight_minor', 'cod_fee_minor', 'surcharge_minor', 'tax_minor', 'total_minor', 'currency', 'eta_days', 'expires_at', 'error') + [
+                    'wallet_price_minor' => $rules && $x->status === 'quoted' && $x->currency === 'INR' && $s->integrationAccount->environment === 'live' ? Rules::price($rules, $x->total_minor)['total_minor'] : null,
                     'courier_name' => $s->courier?->name ?? $s->integrationAccount->label, 'account_label' => $s->integrationAccount->label, 'service_name' => $s->name, 'mode' => $s->mode, 'is_test' => $s->integrationAccount->environment === 'sandbox', 'score' => $x->score === null ? null : (float) $x->score,
                     'delivery_success_rate' => $x->score_detail['record']['delivery_rate'] ?? null, 'rto_rate' => $x->score_detail['record']['rto_rate'] ?? null, 'shipped_90d' => $x->score_detail['record']['shipped'] ?? 0, 'labels' => $x->score_detail['labels'] ?? []];
             })];
