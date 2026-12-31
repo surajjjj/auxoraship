@@ -187,3 +187,4 @@ th { background: var(--soft); font-weight: 600; font-size: 12.5px; padding: 10px
   .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .bar > * { flex: none !important; } .bar > .grow { display: none; } .bar .search, .bar .search input { width: 236px; } .bar .icon { flex: none; }
   .table-box td, .table-box td small { white-space: nowrap; } .table-box td { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 }
+.stats > * > span, .stats strong, .stats small { display: block; } .stats > * > span { color: var(--muted); font-weight: 500; } .stats small { color: var(--muted); font-size: 13px; }
