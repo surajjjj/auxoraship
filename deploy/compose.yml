@@ -1,0 +1,95 @@
+name: auxoraship
+
+x-backend: &backend
+  image: auxoraship-backend:${VERSION:-latest}
+  restart: unless-stopped
+  env_file: .env
+  volumes: [files:/srv/storage/app]
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  logging: &logs
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
+    depends_on: [app, web]
+    logging: *logs
+
+  web:
+    build: { context: ../web, args: { BASE: "${NODE_BASE:-node:22-slim}" } }
+    image: auxoraship-web:${VERSION:-latest}
+    restart: unless-stopped
+    logging: *logs
+
+  app:
+    <<: *backend
+    build: { context: ../backend, args: { BASE: "${PHP_BASE:-ubuntu:26.04}" } }
+
+  # Bookings, imports, webhooks, automation and store syncs.
+  worker:
+    <<: *backend
+    command: ["php", "artisan", "horizon"]
+    stop_grace_period: 5m
+    healthcheck: { test: ["CMD-SHELL", "php artisan horizon:status | grep -q running"], interval: 60s, timeout: 20s, retries: 3, start_period: 30s }
+
+  scheduler:
+    <<: *backend
+    command: ["php", "artisan", "schedule:work"]
+
+  # Runs once at each deploy, with the owner login. The other containers never get this login.
+  migrate:
+    <<: *backend
+    restart: "no"
+    profiles: [tools]
+    environment:
+      DB_OWNER_USERNAME: auxoraship_owner
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+    command: ["sh", "-c", "php artisan migrate --database=owner --force && php artisan auxoraship:setup"]
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    shm_size: 256m
+    command: ["postgres", "-c", "shared_buffers=${DB_SHARED_BUFFERS:-512MB}", "-c", "effective_cache_size=${DB_CACHE:-1536MB}", "-c", "random_page_cost=1.1", "-c", "max_connections=120", "-c", "log_min_duration_statement=1000"]
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data, ./db-init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro]
+    healthcheck: { test: ["CMD-SHELL", "psql -U postgres -d auxoraship -c 'select 1' >/dev/null"], interval: 10s, timeout: 5s, retries: 12 }
+    logging: *logs
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    # Queued jobs live here, so they are written to disk and never pushed out.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes: [redis:/data]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"], interval: 10s, timeout: 5s, retries: 12 }
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD}" }
+    logging: *logs
+
+  # A copy of the database and the files every night at 02:15 India time, kept for BACKUP_DAYS days.
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { PGHOST: db, PGUSER: postgres, PGPASSWORD: "${DB_ADMIN_PASSWORD}", PGDATABASE: auxoraship, BACKUP_DAYS: "${BACKUP_DAYS:-14}", TZ: Asia/Kolkata }
+    volumes: [./backups:/backups, files:/files:ro, ./backup.sh:/backup.sh:ro]
+    command: ["bash", "/backup.sh", "loop"]
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logs
+
+volumes:
+  db:
+  redis:
+  files:
+  caddy:

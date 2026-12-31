@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
 const [base, email, password, out] = process.argv.slice(2);
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"] });
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage(); page.setDefaultTimeout(9000);
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: !!process.env.LOCAL_TLS, viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage(); page.setDefaultTimeout(9000);
   const bad = []; let at = "", n = 0, failed = 0;
   page.on("pageerror", (e) => bad.push(`${at}: ${e.message.slice(0, 300)}`));
   page.on("response", async (r) => { if (r.status() >= 400) bad.push(`${at}: ${r.status()} ${r.request().method()} ${r.url().replace(base, "")} ${(await r.text().catch(() => "")).slice(0, 260)}`); });

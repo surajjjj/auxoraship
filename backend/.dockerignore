@@ -1,0 +1,12 @@
+.env
+.env.*
+vendor
+node_modules
+tests
+storage/app
+storage/logs
+storage/framework
+database/database.sqlite
+bootstrap/cache/*.php
+.phpunit*
+Dockerfile

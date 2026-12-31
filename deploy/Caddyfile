@@ -1,0 +1,41 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 22MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Laravel: the API, the panel's own calls, provider webhooks, files and buyer tracking data.
+	@api path /v1 /v1/* /panel/* /hooks/* /files/* /public/* /up
+	handle @api {
+		rewrite * /index.php
+		reverse_proxy app:9000 {
+			transport fastcgi {
+				root /srv/public
+				split .php
+				read_timeout 95s
+			}
+		}
+	}
+
+	# Everything else is the panel.
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				uri regexp (/hooks/|/track/)[A-Za-z0-9_-]+ ${1}hidden
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
+	}
+}

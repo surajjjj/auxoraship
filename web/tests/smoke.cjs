@@ -5,14 +5,14 @@ const [base, email, password, out, only] = process.argv.slice(2);
 const screens = ["overview", "orders", "shipments", "pickups", "pickups?tab=manifests", "couriers", "couriers?tab=rules", "couriers?tab=services", "couriers?tab=cards", "tracking", "pack", "ndr", "rto", "returns", "warehouse", "warehouse?tab=transfers", "warehouse?tab=purchases", "warehouse?tab=vendors", "inventory", "inventory?tab=movements", "inventory?tab=products", "cod", "finance", "finance?tab=weight", "finance?tab=disputes", "finance?tab=wallets", "finance?tab=refunds", "finance?tab=ledger", "invoices", "reconciliation", "automation", "automation?tab=runs", "reports", "insights", "integrations", "integrations?tab=catalogue", "integrations?tab=builder", "integrations?tab=stores", "webhooks", "webhooks?tab=deliveries", "webhooks?tab=log", "imports", "team", "permissions", "settings", "settings?tab=shipping", "settings?tab=messages", "settings?tab=api", "settings?tab=privacy", "settings?tab=audit", "security"].filter((s) => !only || s.startsWith(only));
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"] });
-  const first = await browser.newContext(); const p = await first.newPage();
+  const first = await browser.newContext({ ignoreHTTPSErrors: !!process.env.LOCAL_TLS }); const p = await first.newPage();
   await p.goto(`${base}/login`); await p.fill('input[type="email"]', email); await p.fill('input[type="password"]', password);
   await p.click('button[type="submit"], form button.main'); await p.waitForURL(/overview|companies/, { timeout: 15000 });
   const state = await first.storageState(); let bad = 0;
   for (const [name, viewport] of [["desktop", { width: 1366, height: 800 }], ["phone", { width: 390, height: 800 }]]) {
     const queue = [...screens];
     await Promise.all([1, 2, 3, 4].map(async () => {
-      const ctx = await browser.newContext({ storageState: state, viewport });
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: !!process.env.LOCAL_TLS, storageState: state, viewport });
       for (let s; (s = queue.shift()); ) {
         const page = await ctx.newPage(); const errors = [];
         page.on("pageerror", (e) => errors.push(`script: ${e.message.slice(0, 300)}`));
