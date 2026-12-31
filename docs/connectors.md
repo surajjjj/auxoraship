@@ -105,4 +105,4 @@ A shop can offer its orders in our own field names from one small file. Auxorash
 
 - `GET <file>?since=<time>&page=<n>` with the header `X-Api-Key` answers `{"orders": [...]}` with the fields of `POST /v1/orders`, and `?what=products` answers `{"products": [{"sku", "name", "weight_g"}]}`.
 - While the shop ships an order itself it sends `store_shipment` (`state`, `by`, `courier`, `awb`, `url`, `note`). The order then shows with its status, and no courier can be booked for it here. When it sends `null`, the order becomes a normal one. The shop must stop its own courier for that order first.
-- Connect: `echo "$KEY" | docker compose --env-file .env --env-file .env.db exec -T app php artisan auxoraship:own-store "Company" "Shop name" https://shop.example/file.php --since=2026-12-01`
+- Connect: `echo "$KEY" | docker compose --env-file .env --env-file .env.db run --rm -T migrate php artisan auxoraship:own-store "Company" "Shop name" https://shop.example/file.php --since=2026-12-01`
