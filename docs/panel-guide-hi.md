@@ -27,7 +27,7 @@ Login खत्म हो जाए तो account खोलकर **Connect aga
 
 ## रोज़ का काम
 
-1. **Orders, Ready:** orders चुनें, **Book couriers** दबाएँ। एक order के लिए **Ship** दबाकर prices भी देख सकते हैं।
+1. **Orders, Ready:** orders चुनें, **Assign courier** दबाएँ, courier चुनें या **Automatic** रहने दें। एक order के लिए उसी line का **Assign** दबाकर prices भी देख सकते हैं। Weight और box उसी line में दिखता है, उस पर दबाकर बदलें; कई orders के लिए **Set weight and box**। **Download labels** और **Cancel courier** भी चुने हुए सब orders पर एक साथ चलते हैं। ऊपर **Auto assign** चालू करने पर नए orders को courier अपने आप मिलता है।
 2. **Shipments:** चुनकर **Print labels**, फिर **Ask for pickup** और **Make manifest**।
 3. **Pack station:** पहले box का label scan करें, फिर products। गलत product पर लाल message आता है। फिर **Hand to the courier** में scan करें।
 4. **NDR:** delivery नहीं हुई तो **Answer by** समय से पहले जवाब दें: Deliver again, Correct the address, या Send it back।

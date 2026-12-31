@@ -30,18 +30,39 @@ final class ShipmentService
     /** One box with everything that is left, sized from the SKUs or the company default. */
     public static function defaultPackages(Order $o): array
     {
-        $d = Settings::get('default_package');
         $left = self::left($o);
         $items = $o->orderItems()->with('sku')->get()->filter(fn ($i) => $left[$i->id] > 0);
-        $weight = $items->every(fn ($i) => $i->sku?->weight_g) ? $items->sum(fn ($i) => $i->sku->weight_g * $left[$i->id]) : 0;
-        $one = $items->count() === 1 && $left[$items->first()->id] === 1 ? $items->first()->sku : null;
+        $whole = $o->orderItems()->get()->every(fn ($i) => $left[$i->id] >= $i->quantity - $i->cancelled_quantity);
 
-        return [['weight_g' => $weight ?: $d['weight_g'], 'length_mm' => $one?->length_mm ?: $d['length_mm'], 'width_mm' => $one?->width_mm ?: $d['width_mm'], 'height_mm' => $one?->height_mm ?: $d['height_mm'],
+        return [array_diff_key(self::box($whole ? $o->package : null, $items, $left->all()), ['from' => 1]) + [
             'items' => $items->map(fn ($i) => ['order_item_id' => $i->id, 'quantity' => $left[$i->id]])->values()->all()]];
+    }
+
+    /**
+     * Weight and size of one box: what a person set, else what the products say, else the company default.
+     * "from" says which of these it was, so that a guess never looks like a measured box.
+     *
+     * @param  array<string, int>  $n  pieces of each order item
+     */
+    public static function box(?array $set, Collection $items, array $n): array
+    {
+        if ($set) {
+            return $set + ['from' => 'set'];
+        }
+        $d = Settings::get('default_package');
+        $weight = $items->every(fn ($i) => $i->sku?->weight_g) ? $items->sum(fn ($i) => $i->sku->weight_g * $n[$i->id]) : 0;
+        $one = $items->count() === 1 && $n[$items->first()->id] === 1 ? $items->first()->sku : null;
+
+        return ['weight_g' => $weight ?: $d['weight_g'], 'length_mm' => $one?->length_mm ?: $d['length_mm'], 'width_mm' => $one?->width_mm ?: $d['width_mm'], 'height_mm' => $one?->height_mm ?: $d['height_mm'],
+            'from' => ! $weight ? 'default' : ($one?->length_mm ? 'products' : 'weight')];
     }
 
     public static function create(Order $o, array $d): Shipment
     {
+        if ($o->store_shipment) {
+            StoreHandover::take($o);
+        }
+
         return DB::transaction(function () use ($o, $d) {
             $o = Order::where('id', $o->id)->lockForUpdate()->firstOrFail();
             if ($o->store_shipment) {

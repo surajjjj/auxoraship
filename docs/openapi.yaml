@@ -861,8 +861,56 @@ paths:
     post:
       tags:
       - Shipments
-      summary: Book up to 1,000 shipments
+      summary: Book up to 500 orders or drafts, with one courier service or by your courier rules
       operationId: post_shipments_bulk_book
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Ids'
+              - type: object
+                properties:
+                  courier_service_id:
+                    type:
+                    - string
+                    - 'null'
+                    format: uuid
+                    description: Leave it out to let your courier rules choose for each order.
+                  override_reason:
+                    type:
+                    - string
+                    - 'null'
+                    maxLength: 300
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /shipments/bulk-cancel:
+    post:
+      tags:
+      - Shipments
+      summary: Ask the couriers to cancel up to 500 shipments. The IDs can be shipments or orders
+      operationId: post_shipments_bulk_cancel
       security:
       - apiKey: []
       parameters:
@@ -895,7 +943,7 @@ paths:
     post:
       tags:
       - Shipments
-      summary: Get labels as one PDF
+      summary: Get labels as one PDF. The IDs can be shipments or orders
       operationId: post_labels
       security:
       - apiKey: []
@@ -4639,6 +4687,16 @@ components:
     OrderUpdate:
       type: object
       properties:
+        package:
+          type:
+          - object
+          - 'null'
+          description: Weight and size of the box for the next booking. What you leave out stays as it is. Null goes back to the size from the products.
+          properties:
+            weight_g: {type: integer, minimum: 1}
+            length_mm: {type: integer, minimum: 1}
+            width_mm: {type: integer, minimum: 1}
+            height_mm: {type: integer, minimum: 1}
         shipping_address:
           $ref: '#/components/schemas/Address'
         warehouse_id:

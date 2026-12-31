@@ -37,6 +37,18 @@ abstract class ChannelAdapter
      */
     abstract public function fulfil(array $f): Result;
 
+    /** Can this store give an order to us that it would otherwise send to its own courier? */
+    public function canHandOver(): bool
+    {
+        return false;
+    }
+
+    /** The store stops its own courier for this order. Ok only when the store has confirmed it. */
+    public function handOver(string $externalId): Result
+    {
+        return Result::unavailable('This store cannot hand over an order.');
+    }
+
     /** Registers our webhooks. data: {ids} */
     public function registerWebhooks(string $url, string $secret): Result
     {

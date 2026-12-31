@@ -72,7 +72,11 @@ def main():
         if j["status"] not in ("queued", "running"):
             break
     print("bulk booking:", j["status"], j["succeeded"], "ok,", j["failed"], "failed")
-    ships = v("GET", "shipments?limit=100")["data"]
+    for _ in range(60):  # The couriers answer in the background.
+        ships = v("GET", "shipments?limit=100")["data"]
+        if not any(s["status"] == "booking" for s in ships):
+            break
+        time.sleep(1)
     booked = [s for s in ships if s["status"] == "booked"]
     steps = ["picked_up", "in_transit", "out_for_delivery", "delivered"]
     for i, s in enumerate(booked):

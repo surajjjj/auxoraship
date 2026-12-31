@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Validator;
 final class Definition
 {
     public const STEPS = [
-        'channel' => ['check', 'orders', 'order', 'fulfil'],
+        'channel' => ['check', 'orders', 'order', 'take', 'fulfil'],
         'courier' => ['check', 'rates', 'book', 'book_return', 'label', 'cancel', 'track', 'ndr_reattempt', 'ndr_reschedule', 'ndr_update_address', 'ndr_update_phone', 'ndr_return_to_origin'],
     ];
 

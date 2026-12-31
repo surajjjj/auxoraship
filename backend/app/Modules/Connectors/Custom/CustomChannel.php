@@ -71,6 +71,23 @@ final class CustomChannel extends ChannelAdapter
         return $api->succeeded('order', $r) ? Result::ok(['order' => self::normalise($root ? $r->json($root, []) : $r->json(), $api->definition['mapping'] ?? [])], $r->requestId) : $r->failure();
     }
 
+    public function canHandOver(): bool
+    {
+        return $this->api()->has('take');
+    }
+
+    public function handOver(string $externalId): Result
+    {
+        $api = $this->api();
+        $r = $api->run('take', ['id' => $externalId]);
+        if ($api->succeeded('take', $r)) {
+            return Result::ok([], $r->requestId);
+        }
+        $why = $r->json('error');
+
+        return is_string($why) && $why !== '' ? Result::refused('refused', mb_substr($why, 0, 200), $r->requestId) : $r->failure();
+    }
+
     public function fulfil(array $f): Result
     {
         $api = $this->api();

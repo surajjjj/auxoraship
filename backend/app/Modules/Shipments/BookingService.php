@@ -80,7 +80,7 @@ final class BookingService
                 $quote = RateQuote::where('rate_request_id', $req->id)->where('courier_service_id', $serviceId)->where('status', 'quoted')->orderBy('source')->first();
                 if (! $quote) {
                     $why = RateQuote::where('rate_request_id', $req->id)->where('courier_service_id', $serviceId)->value('error');
-                    throw Problem::conflict('no_price', 'This courier cannot carry the shipment: '.($why ?? 'it is not connected.'));
+                    throw Problem::conflict('no_price', 'This courier cannot carry the shipment: '.($why ?? 'it does not serve this route.'));
                 }
             }
         }

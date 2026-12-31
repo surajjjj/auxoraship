@@ -251,10 +251,10 @@ export function form(o: { title: string; intro?: ReactNode; fields: Field[] | ((
 }
 
 /** Follows a background job and shows what happened to each record. */
-export function watchJob(title: string, job: Row, name: (id: string) => string = (x) => x) {
-  open((close) => <Job title={title} first={job} close={close} name={name} />);
+export function watchJob(title: string, job: Row, name: (id: string) => string = (x) => x, after?: string) {
+  open((close) => <Job title={title} first={job} close={close} name={name} after={after} />);
 }
-function Job({ title, first, close, name }: { title: string; first: Row; close: () => void; name: (id: string) => string }) {
+function Job({ title, first, close, name, after }: { title: string; first: Row; close: () => void; name: (id: string) => string; after?: string }) {
   const [j, set] = useState<Row>(first);
   const [err, setErr] = useState("");
   const live = ["queued", "running"].includes(j.status);
@@ -268,6 +268,7 @@ function Job({ title, first, close, name }: { title: string; first: Row; close: 
     {err && <Note t="bad">{err}</Note>}
     <p><Chip s={j.status} /> {j.succeeded ?? 0} done{j.failed ? `, ${j.failed} failed` : ""}{j.total ? ` of ${j.total}` : ""}.</p>
     {j.total > 0 && <progress max={j.total} value={(j.succeeded ?? 0) + (j.failed ?? 0)} />}
+    {after && !live && j.succeeded > 0 && <p className="muted">{after}</p>}
     {j.document?.url && <p><a className="btn main" href={j.document.url} target="_blank" rel="noreferrer">Open the PDF</a></p>}
     {bad.length > 0 && <table className="mini"><tbody>{bad.slice(0, 100).map((r: Row, i: number) => <tr key={i}><td>{name(r.reference ?? r.id)}</td><td className="bad-text">{r.error}</td></tr>)}</tbody></table>}
   </Modal>;

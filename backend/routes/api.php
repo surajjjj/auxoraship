@@ -47,6 +47,7 @@ $can('shipments:write', function () {
     Route::post('scans', [Inventory::class, 'scan']);
     Route::post('shipments', [Shipments::class, 'store']);
     Route::post('shipments/bulk-book', [Shipments::class, 'bulkBook']);
+    Route::post('shipments/bulk-cancel', [Shipments::class, 'bulkCancel']);
     Route::post('shipments/{id}/book', [Shipments::class, 'book']);
     Route::post('shipments/{id}/cancel', [Shipments::class, 'cancel']);
     Route::post('pickups', [Shipments::class, 'storePickup']);

@@ -8,8 +8,8 @@ import { useMe } from "@/lib/me";
 import { Act, Button, Card, Chip, Copy, Drawer, Empty, Head, KV, Load, Mono, Note, Stops, Tabs, TestTag, form, toast, useUrl, watchJob } from "@/ui/kit";
 import { DataTable, chipCol, opts } from "@/ui/table";
 import { bookShipment } from "@/ui/booking";
+import { cancelShipments, printLabels as labels } from "@/ui/assign";
 
-const labels = async (ids: string[]) => { try { watchJob("Printing labels", await api("labels", "POST", { ids }, true)); } catch (e) { toast((e as Error).message, "bad"); } };
 const GROUPS: [string, string, string[]][] = [["booked,pickup_scheduled", "Waiting for pickup", ["booked", "pickup_scheduled"]], ["picked_up,in_transit", "On the way", ["picked_up", "in_transit"]], ["out_for_delivery", "Out for delivery", ["out_for_delivery"]], ["ndr", "NDR", ["ndr"]], ["delivered", "Delivered", ["delivered"]], ["rto_initiated,rto_in_transit,rto_delivered", "RTO", ["rto_initiated", "rto_in_transit", "rto_delivered"]], ["booking_failed,booking_unknown,booking,draft", "Booking problems", ["booking_failed", "booking_unknown", "booking", "draft"]], ["cancelled,cancel_requested", "Cancelled", ["cancelled", "cancel_requested"]]];
 
 export function Shipments() {
@@ -29,7 +29,7 @@ export function Shipments() {
         { key: "cod", label: "To collect", num: true, get: (r) => r.cod_amount_minor / 100, cell: (r) => r.cod_amount_minor ? money(r.cod_amount_minor) : "Prepaid" }, { key: "weight", label: "Weight", num: true, get: (r) => r.chargeable_weight_g, cell: (r) => kg(r.chargeable_weight_g) },
         { key: "promised_delivery_on", label: "Expected", get: (r) => day(r.promised_delivery_on) }, { key: "last_tracked_at", label: "Last checked", get: (r) => time(r.last_tracked_at), off: true }, { key: "delivered_at", label: "Delivered", get: (r) => time(r.delivered_at), off: true }, { key: "created_at", label: "Created", get: (r) => time(r.created_at) },
       ]}
-      bulk={[{ label: "Print labels", run: labels }, ...(write ? [{ label: "Ask for pickup", run: (_: string[], rows: Row[]) => group(rows, "pickup") }, { label: "Make manifest", run: (_: string[], rows: Row[]) => group(rows, "manifest") }, { label: "Book couriers", run: async (ids: string[]) => { try { watchJob("Booking couriers", await api("shipments/bulk-book", "POST", { ids })); } catch (e) { toast((e as Error).message, "bad"); } } }] : [])]}
+      bulk={[{ label: "Download labels", run: labels }, ...(write ? [{ label: "Ask for pickup", run: (_: string[], rows: Row[]) => group(rows, "pickup") }, { label: "Make manifest", run: (_: string[], rows: Row[]) => group(rows, "manifest") }, { label: "Book couriers", run: async (ids: string[]) => { try { watchJob("Booking couriers", await api("shipments/bulk-book", "POST", { ids })); } catch (e) { toast((e as Error).message, "bad"); } } }, { label: "Cancel courier", danger: true, run: cancelShipments }] : [])]}
       empty={<Empty title="No shipments yet"><p>Choose orders that are ready and book a courier.</p><Link className="btn main" href="/orders?status=ready">See ready orders</Link></Empty>} />
     {url.get("id") && <Shipment key={url.get("id")} id={url.get("id")} close={() => url.set({ id: null })} />}
   </>;

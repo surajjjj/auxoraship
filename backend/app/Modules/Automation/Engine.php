@@ -6,6 +6,7 @@ use App\Models\AutomationRule;
 use App\Models\AutomationRuleVersion;
 use App\Models\AutomationRun;
 use App\Models\AutomationRunStep;
+use App\Models\CourierService;
 use App\Models\Customer;
 use App\Models\NdrCase;
 use App\Models\Order;
@@ -22,6 +23,7 @@ use App\Modules\Shipments\ShipmentService;
 use App\Support\Actor;
 use App\Support\Conditions;
 use App\Support\Problem;
+use Illuminate\Support\Str;
 
 /** When something happens, check the conditions, then run the actions one after another. Every step is written down. */
 final class Engine
@@ -55,6 +57,9 @@ final class Engine
             }
             if ($a['type'] === 'delay' && (! is_numeric($a['minutes']) || $a['minutes'] < 1 || $a['minutes'] > 43200)) {
                 throw Problem::invalid("definition.actions.$k.minutes", 'Wait between 1 minute and 30 days.');
+            }
+            if ($a['type'] === 'book_shipment' && ! empty($a['courier_service_id']) && ! (Str::isUuid($a['courier_service_id']) && CourierService::whereKey($a['courier_service_id'])->exists())) {
+                throw Problem::invalid("definition.actions.$k.courier_service_id", 'Choose a courier service from the list.');
             }
             if ($a['type'] === 'ndr_action' && ! in_array($a['action'], ['reattempt', 'return_to_origin', 'contact_customer'], true)) {
                 throw Problem::invalid("definition.actions.$k.action", 'Choose a new attempt, a return or an email to the buyer.');
@@ -182,7 +187,9 @@ final class Engine
             case 'book_shipment':
                 $x = $s && in_array($s->status, ['draft', 'booking_failed'], true) ? $s : ShipmentService::create($order(), []);
 
-                return 'Booking started for '.BookingService::start($x)->number.'.';
+                $service = $a['courier_service_id'] ?? null;
+
+                return 'Booking started for '.BookingService::start($x, null, $service, $service ? 'Chosen by automation' : null)->number.'.';
             case 'ndr_action':
                 $c = NdrCase::where('shipment_id', $ship()->id)->whereNotIn('status', ['resolved', 'converted_to_rto'])->first() ?? throw Problem::conflict('no_ndr', 'There is no open NDR case.');
                 $r = NdrService::act($c, ['action' => $a['action'], 'note' => $a['note'] ?? null], 'automation');

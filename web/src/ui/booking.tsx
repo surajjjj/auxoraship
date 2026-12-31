@@ -21,7 +21,7 @@ export function Packs({ value, set, fixed }: { value: Pack[]; set: (p: Pack[]) =
 
 /** Prices side by side. Couriers without a price stay visible, with their reason. */
 export function Quotes({ r, value, set }: { r: Row; value?: string; set?: (id: string) => void }) {
-  if (!r.quotes.length) return <Note t="warn">No courier service is switched on. Connect a courier under Integrations.</Note>;
+  if (!r.quotes.length) return <Note t="warn">No courier is connected yet. Connect your own courier account under Settings, API and connections. Then its price shows here.</Note>;
   return <div className="rows">
     <p className="muted">Actual weight {kg(r.actual_weight_g)}, by size {kg(r.volumetric_weight_g)}{r.zone && `, zone ${r.zone}`}. {r.suggestion && <>Advice: {r.suggestion.why}</>}</p>
     {r.wallet && <p>{r.wallet.mode === "exempt" ? <>This company does not have to recharge. Wallet: <b>{money(r.wallet.available_minor)}</b></> : <>You can spend <b>{money(r.wallet.available_minor)}</b> from your wallet. It is charged only when the courier confirms.</>}</p>}
@@ -75,8 +75,9 @@ function Ship({ order, close, done }: { order: Row; close: () => void; done?: (s
   const compare = () => run(async () => setR(await api("rates/compare", "POST", { order_id: order.id, origin: { postal_code: from.postal_code, country: "IN" }, destination: { postal_code: order.shipping_address.postal_code ?? "", country: order.shipping_address.country }, packages: boxes.map(({ weight_g, length_mm, width_mm, height_mm }: Pack) => ({ weight_g, length_mm, width_mm, height_mm })), payment_method: order.cod_amount_minor > 0 ? "cod" : "prepaid", cod_amount_minor: order.cod_amount_minor, declared_value_minor: order.total_minor, currency: order.currency }, true)));
   const book = (q: string, reason: string | null) => run(async () => { const s = await api("shipments", "POST", { order_id: order.id, warehouse_id: from.id, packages: body, rate_quote_id: q, override_reason: reason }); said(s); close(); done?.(s); });
   const several = boxes.length > 1;
-  return <Modal title={`Ship order ${order.order_number}`} wide onClose={close}>
+  return <Modal title={`Assign a courier to order ${order.order_number}`} wide onClose={close}>
     {err && <Note t="bad">{err}</Note>}
+    {order.store_shipment && <Note>Your store still has this order and ships it through {order.store_shipment.by || "its own courier"}. The store is asked first. If it has already sent the order, nothing is booked here.</Note>}
     <Load of={plan}>{(p) => r ? <Choose r={r} busy={busy} back={() => setR(null)} book={book} /> : p.packages.length === 0 || !Object.values(p.left as Record<string, number>).some((n) => n > 0) ? <Note>Every item of this order already has a shipment.</Note> : <div className="rows">
       {!wh.data ? <Skeleton rows={1} /> : !from ? <Note t="warn">Add a warehouse first.</Note> : <label className="field"><span>Send from</span><select value={from.id} onChange={(e) => setW(e.target.value)}>{list.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.postal_code})</option>)}</select></label>}
       <p>To {order.shipping_address.name}, {order.shipping_address.city} {order.shipping_address.postal_code}. {order.cod_amount_minor > 0 ? <b>Collect {money(order.cod_amount_minor)}</b> : "Prepaid."}</p>

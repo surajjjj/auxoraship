@@ -101,7 +101,7 @@ final class OrderService
             throw Problem::conflict('order_closed', 'This order is closed and can no longer be changed.');
         }
         $booked = Shipment::where('order_id', $o->id)->whereNotIn('status', ['draft', 'booking_failed', 'cancelled'])->exists();
-        if ($booked && array_intersect_key($d, array_flip(['shipping_address', 'warehouse_id', 'cod_amount_minor']))) {
+        if ($booked && array_intersect_key($d, array_flip(['shipping_address', 'warehouse_id', 'cod_amount_minor', 'package']))) {
             throw Problem::conflict('already_booked', 'A courier is already booked with the old details. Cancel the shipment first, or use an NDR action to change the address.');
         }
         DB::transaction(function () use ($o, $d) {
@@ -126,6 +126,11 @@ final class OrderService
                 Audit::log('order.address_changed', $o, null, ['fields' => array_keys($d['shipping_address'])]);
             }
             $o->update(array_diff_key($d, ['shipping_address' => 1]));
+            if (! empty($d['package'])) { // A draft that waits for a courier gets the new size too.
+                foreach (Shipment::where('order_id', $o->id)->whereIn('status', ['draft', 'booking_failed'])->withCount('packages')->get()->where('packages_count', 1) as $s) {
+                    $s->packages()->update($d['package']);
+                }
+            }
             if ($before) {
                 Audit::log('order.updated', $o, $before, $o->only(array_keys($before)));
             }

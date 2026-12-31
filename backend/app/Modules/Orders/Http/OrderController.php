@@ -25,7 +25,7 @@ final class OrderController
 {
     public function index(Request $r)
     {
-        $q = Scope::orders()->with('orderAddresses', 'orderItems.sku', 'shipments');
+        $q = Scope::orders()->with(OrderView::WITH);
         Listing::filter($r, $q, ['status', 'sales_channel_id', 'payment_method', 'fulfillment_status', 'warehouse_id']);
         Listing::dates($r, $q, 'placed_at', 'placed');
         if ($s = trim((string) $r->query('q'))) {
@@ -81,9 +81,13 @@ final class OrderController
         $d = $r->validate(['shipping_address' => 'sometimes|array', 'shipping_address.name' => 'sometimes|required|string|max:200', 'shipping_address.phone' => 'nullable|string|max:30', 'shipping_address.line1' => 'sometimes|required|string|max:500', 'shipping_address.line2' => 'nullable|string|max:500', 'shipping_address.landmark' => 'nullable|string|max:200',
             'shipping_address.city' => 'nullable|string|max:120', 'shipping_address.state' => 'nullable|string|max:120', 'shipping_address.postal_code' => 'nullable|string|max:20', 'shipping_address.country' => 'sometimes|required|string|size:2',
             'warehouse_id' => 'sometimes|required|uuid', 'tags' => 'sometimes|array|max:50', 'tags.*' => 'string|max:60', 'notes' => 'nullable|string|max:2000', 'cod_amount_minor' => 'sometimes|required|integer|min:0', 'buyer_gstin' => ['nullable', 'regex:'.OrderIngestor::GSTIN],
-            'customs' => 'sometimes|nullable|array:purpose,terms,description', 'customs.purpose' => 'nullable|in:sale,gift,sample,return,repair', 'customs.terms' => 'nullable|in:DAP,DDP', 'customs.description' => 'nullable|string|max:100']);
+            'package' => 'sometimes|nullable|array:weight_g,length_mm,width_mm,height_mm'] + self::box('package') + [
+                'customs' => 'sometimes|nullable|array:purpose,terms,description', 'customs.purpose' => 'nullable|in:sale,gift,sample,return,repair', 'customs.terms' => 'nullable|in:DAP,DDP', 'customs.description' => 'nullable|string|max:100']);
         if (isset($d['warehouse_id'])) {
             Scope::warehouse($d['warehouse_id']);
+        }
+        if (! empty($d['package'])) {
+            $d['package'] = array_filter($d['package']) + self::plain($o);
         }
         OrderService::update($o, $d);
 
@@ -128,7 +132,7 @@ final class OrderController
 
     public function bulk(Request $r)
     {
-        $d = $r->validate(['ids' => 'required|array|min:1|max:200', 'ids.*' => 'uuid', 'action' => 'required|in:hold,release,cancel,tag,warehouse', 'value' => 'nullable|string|max:300']);
+        $d = $r->validate(['ids' => 'required|array|min:1|max:200', 'ids.*' => 'uuid', 'action' => 'required|in:hold,release,cancel,tag,warehouse,package', 'value' => 'nullable|string|max:300', 'package' => 'required_if:action,package|array:weight_g,length_mm,width_mm,height_mm'] + self::box('package'));
         $out = [];
         foreach ($d['ids'] as $id) {
             try {
@@ -136,6 +140,7 @@ final class OrderController
                 match ($d['action']) {
                     'hold' => OrderService::hold($o, $d['value'] ?? 'Put on hold in bulk'), 'release' => OrderService::release($o), 'cancel' => OrderService::cancel($o, $d['value'] ?? 'Cancelled in bulk'),
                     'tag' => OrderService::update($o, ['tags' => array_values(array_unique([...($o->tags ?? []), $d['value'] ?? throw Problem::invalid('value', 'Write a tag.')]))]), 'warehouse' => OrderService::update($o, ['warehouse_id' => $d['value'] ?? throw Problem::invalid('value', 'Choose a warehouse.')]),
+                    'package' => OrderService::update($o, ['package' => array_filter($d['package']) + ($o->package ?? []) + self::plain($o)]),
                 };
                 $out[] = ['id' => $id, 'reference' => $o->order_number, 'status' => 'ok'];
             } catch (Problem $e) {
@@ -144,6 +149,19 @@ final class OrderController
         }
 
         return response()->json(['succeeded' => count(array_filter($out, fn ($x) => $x['status'] === 'ok')), 'failed' => count(array_filter($out, fn ($x) => $x['status'] !== 'ok')), 'results' => $out]);
+    }
+
+    /** Weight and size, for one order or for many. In bulk, a value that is left out stays as it is on each order. */
+    private static function box(string $at): array
+    {
+        return ["$at.weight_g" => 'nullable|integer|min:1|max:1000000', "$at.length_mm" => 'nullable|integer|min:1|max:5000', "$at.width_mm" => 'nullable|integer|min:1|max:5000', "$at.height_mm" => 'nullable|integer|min:1|max:5000'];
+    }
+
+    private static function plain(Order $o): array
+    {
+        $b = OrderView::brief($o)['box'] ?? throw Problem::conflict('no_items', 'This order has no items left.');
+
+        return array_intersect_key($b, array_flip(['weight_g', 'length_mm', 'width_mm', 'height_mm']));
     }
 
     /** What the booking screen starts with. */

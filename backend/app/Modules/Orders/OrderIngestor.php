@@ -67,6 +67,10 @@ final class OrderIngestor
             $money = ['payment_method' => $o['payment_method'], 'payment_status' => $o['payment_status'] ?? ($o['payment_method'] === 'prepaid' ? 'paid' : 'pending'), 'subtotal_minor' => (int) ($o['subtotal_minor'] ?? $total), 'discount_minor' => (int) ($o['discount_minor'] ?? 0),
                 'shipping_minor' => (int) ($o['shipping_minor'] ?? 0), 'tax_minor' => (int) ($o['tax_minor'] ?? 0), 'total_minor' => $total, 'cod_amount_minor' => $cod, 'source_updated_at' => $o['source_updated_at'], 'source_version' => $o['source_version'] ?? null, 'store_shipment' => $o['store_shipment'] ?? null];
 
+            // Taken over a moment ago: a page that the store wrote before that must not give it back.
+            if ($order && ! $order->store_shipment && Shipment::where('order_id', $order->id)->whereNotIn('status', ['cancelled'])->exists()) {
+                $money['store_shipment'] = null;
+            }
             if (! $order) {
                 $order = Order::create($money + ['sales_channel_id' => $channel->id, 'customer_id' => $customer?->id, 'external_order_id' => $o['external_order_id'], 'order_number' => $o['order_number'] ?? $o['external_order_id'], 'currency' => strtoupper($o['currency']),
                     'placed_at' => $o['placed_at'], 'tags' => $o['tags'] ?? [], 'notes' => $o['notes'] ?? null, 'buyer_gstin' => $o['buyer_gstin'] ?? null, 'customs' => $o['customs'] ?? null, 'warehouse_id' => $o['warehouse_id'] ?? null, 'status' => 'new']);

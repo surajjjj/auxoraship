@@ -47,7 +47,8 @@ final class BulkAction extends TenantJob
                         $s ??= ShipmentService::create($o, []);
                     }
                     try {
-                        $s = BookingService::start($s);
+                        $service = $this->options['courier_service_id'] ?? null;
+                        $s = BookingService::start($s, null, $service, $service ? ($this->options['override_reason'] ?? null) ?: 'Chosen for several orders at once' : null);
                     } catch (Problem $e) {
                         if ($made) {
                             ShipmentService::dropDraft($s);
@@ -57,10 +58,16 @@ final class BulkAction extends TenantJob
                     }
                     $row = ['shipment_id' => $s->id, 'status' => $s->status] + $row;
                 } else {
-                    $s = Scope::shipments()->findOrFail($id);
-                    $row = ['reference' => $s->number, 'shipment_id' => $s->id] + $row;
-                    $docs[] = Documents::label($s);
-                    $row['status'] = 'ok';
+                    $list = $this->parcels($id, $row);
+                    foreach ($list as $s) {
+                        $row['shipment_id'] = $s->id;
+                        if ($j->type === 'cancel') {
+                            $row['status'] = BookingService::cancel($s)->status;
+                        } else {
+                            $docs[] = Documents::label($s);
+                            $row['status'] = 'ok';
+                        }
+                    }
                 }
             } catch (Problem $e) {
                 $row['error'] = $e->getMessage();
@@ -79,5 +86,20 @@ final class BulkAction extends TenantJob
         }
         $bad = count(array_filter($out, fn ($r) => $r['error']));
         $j->update(['status' => 'completed', 'results' => $out, 'failed' => $bad, 'succeeded' => $j->total - $bad, 'finished_at' => now()]);
+    }
+
+    /** A shipment itself, or every parcel of an order that is with a courier. */
+    private function parcels(string $id, array &$row): iterable
+    {
+        if ($s = Scope::shipments()->find($id)) {
+            $row['reference'] = $s->number;
+
+            return [$s];
+        }
+        $o = Scope::orders()->find($id) ?? throw Problem::notFound('Shipment');
+        $row['reference'] = $o->order_number;
+        $list = Shipment::where('order_id', $o->id)->where('direction', 'forward')->whereNotIn('status', ['cancelled', 'cancel_requested', 'draft', 'booking_failed'])->orderBy('created_at')->get();
+
+        return $list->isNotEmpty() ? $list : throw Problem::conflict('no_shipment', 'No courier is assigned to this order yet.');
     }
 }

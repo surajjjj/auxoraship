@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Models\Awb;
 use App\Models\CourierService;
+use App\Models\IntegrationAccount;
 use App\Models\InventoryReservation;
 use App\Models\Package;
 use App\Models\ProviderRequest;
 use App\Models\Shipment;
+use App\Modules\Connectors\Custom\OwnStore;
+use App\Modules\Connectors\Registry;
 use App\Modules\Orders\ChannelSync;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -175,6 +179,51 @@ class StoreSyncTest extends TestCase
         $o = $sync();
         $this->assertSame(['ready', null], [$o['status'], $o['store_shipment']]);
         $this->post_('shipments', ['order_id' => $o['id'], 'book' => false])->assertSuccessful();
+    }
+
+    public function test_an_order_is_taken_from_the_store_only_after_its_yes(): void
+    {
+        $this->company();
+        $w = $this->warehouse();
+        $this->sku('TEE-M', 5, $w['id']);
+        $this->addTestCourier();
+        $say = [409, ['error' => 'It has already been sent to Shipway.']];
+        $asked = 0;
+        $row = fn ($id) => ['external_order_id' => $id, 'source_version' => 'a', 'placed_at' => now()->subHour()->toIso8601String(), 'total_minor' => 100000, 'payment_method' => 'cod', 'store_shipment' => ['state' => $id === '9' ? 'shipped' : 'waiting', 'by' => 'Shipway', 'awb' => $id === '9' ? 'X9' : null],
+            'shipping_address' => ['name' => 'Meera Nair', 'phone' => '9876543210', 'line1' => 'Flat 4, Sea View, Carter Road', 'city' => 'Mumbai', 'state' => 'Maharashtra', 'postal_code' => '400050', 'country' => 'IN'], 'items' => [['external_item_id' => '1', 'sku' => 'TEE-M', 'name' => 'Tee', 'quantity' => 2, 'unit_price_minor' => 50000]]];
+        Http::fake(['shop.example.com/*' => function ($r) use (&$say, &$asked, $row) {
+            if ($r->method() === 'POST') {
+                $asked++;
+
+                return Http::response($say[1], $say[0]);
+            }
+
+            return Http::response(['orders' => str_contains($r->url(), 'page=1') ? [$row('8'), $row('9')] : []]);
+        }]);
+        $a = $this->inside(fn () => OwnStore::connect('Own shop', 'https://shop.example.com/feed.php', str_repeat('k', 40), null));
+        $this->post_("integrations/{$a->id}/sync")->assertStatus(202);
+        $o = collect($this->get_('orders')->json('data'))->keyBy('external_order_id');
+        $book = fn ($id) => $this->post_('shipments', ['order_id' => $o[$id]['id'], 'book' => false]);
+
+        // Only a test courier: the store is not even asked, because then nobody would ship the order.
+        $book('8')->assertStatus(409);
+        $this->assertSame(0, $asked);
+        $this->inside(fn () => IntegrationAccount::where('environment', 'sandbox')->update(['environment' => 'live']));
+        $book('9')->assertStatus(409);
+        $this->assertSame(0, $asked);
+        $r = $book('8')->assertStatus(409)->assertJsonPath('code', 'shipped_by_store')->json();
+        $this->assertStringContainsString('already been sent to Shipway', json_encode($r));
+        $this->assertSame('waiting', $this->get_("orders/{$o['8']['id']}")->json('store_shipment.state'));
+        $say = [200, ['oops' => 1]]; // An answer that is not a clear yes.
+        $book('8')->assertStatus(409);
+        $say = [200, ['taken' => true]];
+        $book('8')->assertSuccessful();
+        $this->assertSame(3, $asked);
+        // Connecting again keeps the one account and takes the newest steps.
+        $this->inside(fn () => DB::table('custom_connector_versions')->update(['definition' => json_encode(['operations' => ['orders' => ['method' => 'GET', 'path' => '/feed.php']]])]));
+        $b = $this->inside(fn () => OwnStore::connect('Own shop', 'https://shop.example.com/feed.php', str_repeat('m', 40), null));
+        $this->assertSame([$a->id, true], [$b->id, $this->inside(fn () => Registry::channel($b)->canHandOver())]);
+        $this->assertNull($this->get_("orders/{$o['8']['id']}")->json('store_shipment'));
     }
 
     public function test_custom_store_and_custom_courier_from_the_builder(): void

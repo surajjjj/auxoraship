@@ -130,7 +130,7 @@ class DelhiveryTest extends TestCase
         $d = $this->post_("weight-discrepancies/{$wd['id']}/dispute", ['claimed_minor' => max(1, $wd['difference_minor']), 'note' => 'Photo shows 600 g'])->assertCreated()->json();
         $this->post_("disputes/{$d['id']}/settle", ['status' => 'accepted', 'settled_minor' => $d['claimed_minor']])->assertOk();
         $this->assertSame('won', $this->get_('weight-discrepancies')->json('data.0.status'));
-        $run = $this->post_('reconciliations', ['type' => 'cod', 'period_start' => now()->subDays(30)->toDateString(), 'period_end' => now()->toDateString()])->assertStatus(202)->json();
+        $run = $this->post_('reconciliations', ['type' => 'cod', 'period_start' => now('Asia/Kolkata')->subDays(30)->toDateString(), 'period_end' => now('Asia/Kolkata')->toDateString()])->assertStatus(202)->json();
         $this->assertSame(['completed', 1], [$run['status'], $run['mismatch_count']]);
         $this->assertSame(0, array_sum(array_column($this->get_('ledger-entries?limit=200')->json('data'), 'amount_minor')));
     }

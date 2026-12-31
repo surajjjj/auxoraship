@@ -24,7 +24,9 @@ final class OwnStore
     {
         $read = ['method' => 'GET', 'path' => $path, 'query' => ['what' => '{{what}}', 'since' => '{{since}}', 'page' => '{{page}}'], 'list' => 'orders', 'paged' => true];
 
-        return Definition::from(['auth' => ['in' => 'header', 'name' => 'X-Api-Key'], 'operations' => ['orders' => $read],
+        return Definition::from(['auth' => ['in' => 'header', 'name' => 'X-Api-Key'], 'operations' => ['orders' => $read,
+            'take' => ['method' => 'POST', 'path' => $path, 'query' => ['what' => 'take'], 'body' => ['id' => '{{id}}'], 'success' => ['path' => 'taken', 'equals' => true]],
+            'fulfil' => ['method' => 'POST', 'path' => $path, 'query' => ['what' => 'courier'], 'body' => ['id' => '{{external_order_id}}', 'awb' => '{{awb}}', 'courier' => '{{courier}}', 'url' => '{{tracking_url}}'], 'success' => ['path' => 'saved', 'equals' => true]]],
             'mapping' => ['order' => array_combine(self::ORDER, self::ORDER) + ['currency' => ['value' => 'INR']], 'item' => array_combine(self::ITEM, self::ITEM)]]);
     }
 
@@ -34,14 +36,19 @@ final class OwnStore
         $p = parse_url($url);
         $have = CustomConnector::where('name', $label)->where('kind', 'channel')->first();
         $old = $have ? IntegrationAccount::whereIn('custom_connector_version_id', CustomConnectorVersion::where('custom_connector_id', $have->id)->select('id'))->where('status', '!=', 'revoked')->first() : null;
-        if ($old) { // Run again: only the key is new.
+        $new = fn (CustomConnector $c) => CustomConnectorVersion::create(['custom_connector_id' => $c->id, 'version' => 1 + (int) CustomConnectorVersion::where('custom_connector_id', $c->id)->max('version'), 'base_url' => "https://{$p['host']}", 'auth_type' => 'api_key', 'definition' => self::definition($p['path'] ?? '/'), 'published_at' => now()]);
+        if ($old) { // Run again: a new key, and the steps as they are now.
+            $v = CustomConnectorVersion::findOrFail($old->custom_connector_version_id);
+            if ($v->definition != self::definition($p['path'] ?? '/') || $v->base_url !== "https://{$p['host']}") {
+                $old->update(['custom_connector_version_id' => $new($have)->id]);
+            }
             Accounts::update($old, ['credentials' => ['api_key' => $key]]);
 
             return $old->refresh();
         }
-        $c = DB::transaction(function () use ($have, $label, $p) {
+        $c = DB::transaction(function () use ($have, $label, $new) {
             $c = $have ?? tap(new CustomConnector(['name' => $label, 'kind' => 'channel']), fn ($c) => Audit::save('custom_connector.created', $c));
-            CustomConnectorVersion::create(['custom_connector_id' => $c->id, 'version' => 1 + (int) CustomConnectorVersion::where('custom_connector_id', $c->id)->max('version'), 'base_url' => "https://{$p['host']}", 'auth_type' => 'api_key', 'definition' => self::definition($p['path'] ?? '/'), 'published_at' => now()]);
+            $new($c);
             $c->update(['status' => 'active']);
 
             return $c;

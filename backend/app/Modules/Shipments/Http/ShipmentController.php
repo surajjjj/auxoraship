@@ -152,6 +152,11 @@ final class ShipmentController
         return $this->bulk($r, 'book', 500);
     }
 
+    public function bulkCancel(Request $r)
+    {
+        return $this->bulk($r, 'cancel', 500);
+    }
+
     public function labels(Request $r)
     {
         return $this->bulk($r, 'labels', 500);
@@ -159,9 +164,12 @@ final class ShipmentController
 
     private function bulk(Request $r, string $type, int $max)
     {
-        $d = $r->validate(['ids' => "required|array|min:1|max:$max", 'ids.*' => 'uuid|distinct', 'size' => 'nullable|in:A4,A6']);
+        $d = $r->validate(['ids' => "required|array|min:1|max:$max", 'ids.*' => 'uuid|distinct', 'size' => 'nullable|in:A4,A6', 'courier_service_id' => 'nullable|uuid', 'override_reason' => 'nullable|string|max:300']);
+        if (! empty($d['courier_service_id'])) {
+            CourierService::findOrFail($d['courier_service_id']);
+        }
         $j = BulkJob::create(['type' => $type, 'total' => count($d['ids']), 'created_by' => Actor::current()->userId()]);
-        BulkAction::dispatch($j->id, $d['ids'], ['size' => $d['size'] ?? Settings::get('label_size')], Actor::current());
+        BulkAction::dispatch($j->id, $d['ids'], ['size' => $d['size'] ?? Settings::get('label_size'), 'courier_service_id' => $d['courier_service_id'] ?? null, 'override_reason' => $d['override_reason'] ?? null], Actor::current());
 
         return response()->json(self::job($j->refresh()), 202);
     }

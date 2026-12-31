@@ -162,6 +162,29 @@ class OrderToDoorTest extends TestCase
         $this->assertStringStartsWith('%PDF', $this->get($l['document']['url'])->assertOk()->streamedContent());
     }
 
+    public function test_assigning_one_courier_to_many_orders_with_their_boxes(): void
+    {
+        [$w] = $this->ready();
+        $this->post_('inventory/adjustments', ['sku' => 'TEE-M', 'warehouse_id' => $w['id'], 'quantity' => 50, 'reason' => 'receipt']);
+        $ids = array_column([$this->order(), $this->order()], 'id');
+        $this->call_('PATCH', "orders/{$ids[0]}", ['package' => ['weight_g' => 750]])->assertOk()->assertJsonPath('box.weight_g', 750)->assertJsonPath('box.from', 'set');
+        $this->post_('orders/bulk', ['ids' => $ids, 'action' => 'package', 'package' => ['length_mm' => 120, 'width_mm' => 110, 'height_mm' => 90]])->assertOk()->assertJsonPath('succeeded', 2);
+        $service = collect($this->get_('courier-services')->json('data'))->where('mode', '!=', 'international')->last();
+        $j = $this->post_('shipments/bulk-book', ['ids' => $ids, 'courier_service_id' => $service['id']])->assertStatus(202)->json();
+        $this->assertSame(['completed', 2], [$this->get_("jobs/{$j['id']}")->json('status'), $this->get_("jobs/{$j['id']}")->json('succeeded')]);
+        $s = $this->get_("orders/{$ids[0]}")->json();
+        $this->assertSame([750, 120, 110, 90, 'shipment'], [$s['box']['weight_g'], $s['box']['length_mm'], $s['box']['width_mm'], $s['box']['height_mm'], $s['box']['from']]);
+        $this->assertSame($service['id'], $s['shipments'][0]['courier_service_id']);
+        $this->assertNotEmpty($s['shipment']['awb_numbers']);
+        $this->call_('PATCH', "orders/{$ids[0]}", ['package' => ['weight_g' => 900]])->assertStatus(409);
+        // Labels and cancelling work with the orders themselves.
+        $l = $this->get_('jobs/'.$this->post_('labels', ['ids' => $ids])->json('id'))->json();
+        $this->assertNotEmpty($l['document']['url']);
+        $this->assertSame(2, $this->get_('jobs/'.$this->post_('shipments/bulk-cancel', ['ids' => $ids])->assertStatus(202)->json('id'))->json('succeeded'));
+        $this->assertSame('cancelled', $this->get_("orders/{$ids[1]}")->json('shipments.0.status'));
+        $this->assertSame(2, $this->get_('jobs/'.$this->post_('shipments/bulk-cancel', ['ids' => $ids])->json('id'))->json('failed'));
+    }
+
     public function test_hold_release_cancel_give_stock_back(): void
     {
         [, , $o] = $this->ready();
