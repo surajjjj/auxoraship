@@ -21,6 +21,7 @@ use App\Modules\Events\Outbox;
 use App\Modules\Finance\Ledger;
 use App\Support\Audit;
 use App\Support\Problem;
+use App\Support\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -71,10 +72,7 @@ final class Accounts
                 SalesChannel::create(['integration_account_id' => $a->id, 'name' => $name, 'type' => 'connected', 'import_from' => $d['import_from'] ?? now()->subDays(7), 'default_warehouse_id' => $d['default_warehouse_id'] ?? null]);
             } elseif ($kind === 'courier') {
                 $courier = $a->custom_connector_version_id ? null : Courier::where('code', Registry::code($a))->value('id');
-                foreach ($class::services() as $s) {
-                    CourierService::create(['integration_account_id' => $a->id, 'courier_id' => $courier, 'provider_service_code' => $s['code'], 'name' => $s['name'], 'mode' => $s['mode'], 'supports_cod' => $s['cod'], 'supports_reverse' => $s['reverse'],
-                        'supports_multi_package' => $s['multi'], 'max_weight_g' => $s['max_weight_g'], 'volumetric_divisor' => $s['divisor']]);
-                }
+                self::addServices($a, $courier, $class::services());
                 Wallet::create(['integration_account_id' => $a->id, 'ledger_account_id' => Ledger::account('1300', $a)->id]);
             }
             Audit::log('integration.connected', $a, null, ['label' => $a->label, 'environment' => $a->environment]);
@@ -85,6 +83,24 @@ final class Accounts
         self::test($a);
 
         return $a->refresh();
+    }
+
+    /** Adds the services that are missing. Services a person switched off stay off. */
+    private static function addServices(IntegrationAccount $a, ?string $courier, array $services): int
+    {
+        $have = CourierService::where('integration_account_id', $a->id)->get()->keyBy('provider_service_code');
+        $new = 0;
+        foreach ($services as $s) {
+            $facts = ['name' => mb_substr($s['name'], 0, 120), 'mode' => $s['mode'], 'supports_cod' => $s['cod'], 'supports_reverse' => $s['reverse'], 'supports_multi_package' => $s['multi'], 'max_weight_g' => $s['max_weight_g'], 'volumetric_divisor' => $s['divisor']];
+            if ($old = $have->get($s['code'])) {
+                $old->update($facts);
+            } else {
+                CourierService::create($facts + ['integration_account_id' => $a->id, 'courier_id' => $courier, 'provider_service_code' => $s['code']]);
+                $new++;
+            }
+        }
+
+        return $new;
     }
 
     public static function customFields(CustomConnectorVersion $v): array
@@ -179,8 +195,17 @@ final class Accounts
             }
         } elseif ($adapter instanceof Services\Sftp) {
             SyncCursor::firstOrCreate(['integration_account_id' => $a->id, 'resource' => 'files'], ['next_poll_at' => now()]);
-        } elseif ($a->kind === 'courier' && $first) {
-            foreach (Warehouse::where('is_active', true)->get() as $wh) {
+        } elseif ($a->kind === 'courier') {
+            $list = Registry::safely($a, fn () => $adapter->accountServices() ?? Result::ok());
+            if (! $list->isOk()) {
+                $checks[] = ['name' => 'Couriers', 'passed' => false, 'message' => (string) $list->message];
+            } elseif (isset($list->data['services'])) {
+                $courier = Courier::where('code', Registry::code($a))->value('id');
+                $new = self::addServices($a, $courier, $list->data['services']);
+                CourierService::where('integration_account_id', $a->id)->whereNotIn('provider_service_code', array_column($list->data['services'], 'code'))->update(['is_enabled' => false]);
+                $checks[] = ['name' => 'Couriers', 'passed' => true, 'message' => count($list->data['services'])." couriers in this account, $new of them new here."];
+            }
+            foreach ($first ? Warehouse::where('is_active', true)->get() : [] as $wh) {
                 $w = self::registerWarehouse($a, $wh);
                 $checks[] = ['name' => "Warehouse {$wh->code}", 'passed' => $w->isOk(), 'message' => $w->isOk() ? 'Registered with the courier.' : (string) $w->message];
             }
@@ -200,7 +225,7 @@ final class Accounts
 
     public static function warehouse(Warehouse $w): array
     {
-        return ['code' => $w->code, 'provider_name' => $w->name, 'name' => $w->contact_name ?: $w->name, 'warehouse_name' => $w->name, 'phone' => $w->phone, 'email' => null, 'line1' => $w->line1, 'line2' => $w->line2, 'city' => $w->city, 'state' => $w->state, 'postal_code' => $w->postal_code, 'country' => $w->country, 'gstin' => $w->gstin];
+        return ['code' => $w->code, 'provider_name' => $w->name, 'name' => $w->contact_name ?: $w->name, 'warehouse_name' => $w->name, 'phone' => $w->phone, 'email' => Settings::get('brand.support_email'), 'line1' => $w->line1, 'line2' => $w->line2, 'city' => $w->city, 'state' => $w->state, 'postal_code' => $w->postal_code, 'country' => $w->country, 'gstin' => $w->gstin];
     }
 
     public static function hookUrl(IntegrationAccount $a): string

@@ -50,7 +50,6 @@ The running app logs in to the database as `auxoraship_web`, which cannot change
 | `HASH_KEY` | finds a buyer by phone without storing the phone in the index. Never change it. |
 | `SIGNUP_ENABLED` | anybody may create a company |
 | `TEST_COURIER_ENABLED` | shows the test courier |
-| `EKART_ENABLED` | off: the Ekart code is not confirmed by an official document |
 | `TRUSTED_PROXIES` | networks that may tell the visitor's address |
 | `BACKUP_DAYS` | how long backups stay |
 | `DB_SHARED_BUFFERS`, `DB_CACHE` | PostgreSQL memory; about 1/4 and 3/4 of the memory you give it |

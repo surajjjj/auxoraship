@@ -25,6 +25,18 @@ final class IndianStates
         return ['orissa' => 'odisha', 'newdelhi' => 'delhi', 'nctofdelhi' => 'delhi', 'pondicherry' => 'puducherry', 'uttaranchal' => 'uttarakhand', 'thedadraandnagarhavelianddamananddiu' => 'dadraandnagarhavelianddamananddiu'][$k] ?? $k;
     }
 
+    /** Two letters of an Indian state, from its name or its letters. */
+    public static function iso(?string $state): ?string
+    {
+        foreach (self::ALL as $iso => [$name]) {
+            if (self::key($name) === self::key($state) || $iso === strtoupper(trim((string) $state))) {
+                return $iso;
+            }
+        }
+
+        return null;
+    }
+
     public static function gstCode(?string $state): ?string
     {
         foreach (self::ALL as [$name, $code]) {

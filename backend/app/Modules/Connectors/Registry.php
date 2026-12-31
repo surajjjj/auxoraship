@@ -9,7 +9,7 @@ use App\Support\Problem;
 
 final class Registry
 {
-    public const COURIERS = [Couriers\Delhivery::class, Couriers\Shadowfax::class, Couriers\AmazonShipping::class, Couriers\Ekart::class, Couriers\TestCourier::class];
+    public const COURIERS = [Couriers\Delhivery::class, Couriers\Shadowfax::class, Couriers\AmazonShipping::class, Couriers\Ekart::class, Couriers\Shipway::class, Couriers\Shiprocket::class, Couriers\Fedex::class, Couriers\Dhl::class, Couriers\Aramex::class, Couriers\TestCourier::class];
 
     public const CHANNELS = [Channels\Shopify::class, Channels\WooCommerce::class, Channels\Magento::class, Channels\BigCommerce::class, Channels\PrestaShop::class, Channels\Wix::class, Channels\AmazonSeller::class, Channels\Flipkart::class, Channels\OpenCart::class];
 

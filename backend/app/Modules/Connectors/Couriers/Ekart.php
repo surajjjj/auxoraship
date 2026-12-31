@@ -9,8 +9,7 @@ use App\Support\Phone;
 use Carbon\CarbonImmutable;
 
 /**
- * Ekart Elite. Ekart's own documentation needs an account login, so this follows the public open-source client
- * https://pkg.go.dev/github.com/entanglesoftware/ekart and stays in beta until it is checked with a real account.
+ * Ekart Elite. Built from the official document at https://app.elite.ekartlogistics.in/api/docs
  */
 final class Ekart extends CourierAdapter
 {
@@ -34,6 +33,7 @@ final class Ekart extends CourierAdapter
     {
         return [
             ['code' => 'SURFACE', 'name' => 'Surface', 'mode' => 'surface', 'cod' => true, 'reverse' => true, 'multi' => false, 'max_weight_g' => null, 'divisor' => 5000],
+            ['code' => 'EXPRESS', 'name' => 'Express', 'mode' => 'air', 'cod' => true, 'reverse' => true, 'multi' => false, 'max_weight_g' => null, 'divisor' => 5000],
         ];
     }
 
@@ -79,24 +79,36 @@ final class Ekart extends CourierAdapter
 
     public function rates(array $q): Result
     {
+        $out = [];
+        $last = null;
+        foreach ($q['services'] as $code) {
+            $last = $this->rate($q, $code);
+            $out[] = $last->data['quote'] ?? ['service_code' => $code, 'status' => 'error', 'error' => $last->message];
+        }
+
+        return $last && ! array_filter($out, fn ($x) => $x['status'] !== 'error') ? $last : Result::ok(['quotes' => $out]);
+    }
+
+    private function rate(array $q, string $code): Result
+    {
         $p = $q['packages'][0];
         $r = $this->call('rates', 'POST', '/data/v3/serviceability', ['json' => array_filter([
             'pickupPincode' => $q['from'], 'dropPincode' => $q['to'], 'length' => (string) ceil($p['length_mm'] / 10), 'height' => (string) ceil($p['height_mm'] / 10), 'width' => (string) ceil($p['width_mm'] / 10),
-            'weight' => (string) array_sum(array_column($q['packages'], 'weight_g')), 'paymentType' => $q['payment_method'] === 'cod' ? 'COD' : 'Prepaid', 'serviceType' => 'SURFACE',
+            'weight' => (string) array_sum(array_column($q['packages'], 'weight_g')), 'paymentType' => $q['payment_method'] === 'cod' ? 'COD' : 'Prepaid', 'serviceType' => $code,
             'codAmount' => $q['payment_method'] === 'cod' ? (string) self::rupees($q['cod_minor']) : null, 'invoiceAmount' => (string) self::rupees($q['value_minor'])], fn ($v) => $v !== null)]);
         if (! $r->ok()) {
             return $r->failure();
         }
         $x = $r->json('0');
-        $c = $q['direction'] === 'reverse' ? ($x['reverseDeliveredCharges'] ?? null) : ($x['forwardDeliveredCharges'] ?? null);
-        if (! $c) {
-            return Result::ok(['quotes' => [['service_code' => 'SURFACE', 'status' => 'not_serviceable', 'error' => 'Ekart does not serve this pincode pair.']]]);
-        }
         $rev = $q['direction'] === 'reverse';
+        $c = $x[$rev ? 'reverseDeliveredCharges' : 'forwardDeliveredCharges'] ?? null;
+        if (! $c) {
+            return Result::ok(['quote' => ['service_code' => $code, 'status' => 'not_serviceable', 'error' => 'Ekart does not serve this pincode pair with this service.']]);
+        }
 
-        return Result::ok(['quotes' => [['service_code' => 'SURFACE', 'status' => 'quoted', 'freight_minor' => self::minor($c[$rev ? 'reverseFreight' : 'forwardFreight']), 'surcharge_minor' => self::minor($c[$rev ? 'reverseFuelSurcharge' : 'forwardFuelSurcharge']),
+        return Result::ok(['quote' => ['service_code' => $code, 'status' => 'quoted', 'freight_minor' => self::minor($c[$rev ? 'reverseFreight' : 'forwardFreight']), 'surcharge_minor' => self::minor($c[$rev ? 'reverseFuelSurcharge' : 'forwardFuelSurcharge']),
             'cod_minor' => self::minor($c['codCharges'] ?? 0), 'tax_minor' => self::minor($c[$rev ? 'reverseTotalTax' : 'deliveredTotalTax']), 'total_minor' => self::minor($c[$rev ? 'totalReverseDeliveredCharges' : 'totalForwardDeliveredEstimate']),
-            'eta_days' => $x['tat']['max'] ?? null]]]);
+            'eta_days' => $x['tat']['max'] ?? null]]);
     }
 
     public function registerWarehouse(array $w): Result
@@ -123,17 +135,18 @@ final class Ekart extends CourierAdapter
             return Result::refused('single_box_only', 'Multi-box booking with Ekart is not built. Make one shipment for each box.');
         }
         $p = $s['packages'][0];
+        // For a return, Ekart wants the addresses the same way as for a delivery: the customer is the drop and the seller is the pickup.
+        [$seller, $customer] = $mode === 'Pickup' ? [$s['to'], $s['from']] : [$s['from'], $s['to']];
         $loc = fn (array $a) => ['location_type' => 'Office', 'address' => self::line($a), 'city' => $a['city'], 'state' => $a['state'], 'country' => 'India', 'name' => $a['location_id'] ?? $a['name'], 'phone' => (int) Phone::local($a['phone']), 'pin' => (int) $a['postal_code']];
         $taxable = self::rupees($s['value_minor'] - $s['tax_minor']);
-        $buyer = $mode === 'Pickup' ? $s['from'] : $s['to'];
         $r = $this->call('book', 'PUT', '/api/v1/package/create', ['json' => array_filter([
             'seller_name' => $s['return_to']['name'], 'seller_address' => self::line($s['return_to']), 'seller_gst_tin' => (string) $s['gstin'], 'order_number' => $s['reference'],
-            'invoice_number' => $s['invoice_number'], 'invoice_date' => $s['invoice_date'], 'consignee_name' => $buyer['name'], 'consignee_alternate_phone' => Phone::local($buyer['phone']),
-            'products_desc' => mb_substr(implode(', ', array_column($s['items'], 'name')), 0, 200), 'payment_mode' => $mode, 'category_of_goods' => 'General', 'hsn_code' => $s['items'][0]['hsn'] ?? null,
+            'invoice_number' => $s['invoice_number'], 'invoice_date' => $s['invoice_date'], 'consignee_name' => $customer['name'], 'consignee_alternate_phone' => Phone::local($customer['phone']),
+            'products_desc' => mb_substr(implode(', ', array_column($s['items'], 'name')), 0, 200), 'payment_mode' => $mode, 'service' => $s['service_code'], 'category_of_goods' => 'General', 'hsn_code' => $s['items'][0]['hsn'] ?? null,
             'total_amount' => self::rupees($s['value_minor']), 'tax_value' => self::rupees($s['tax_minor']), 'taxable_amount' => $taxable, 'commodity_value' => (string) $taxable, 'quantity' => array_sum(array_column($s['items'], 'quantity')),
             'weight' => $p['weight_g'], 'length' => (int) ceil($p['length_mm'] / 10), 'width' => (int) ceil($p['width_mm'] / 10), 'height' => (int) ceil($p['height_mm'] / 10),
-            'return_reason' => $mode === 'Pickup' ? ($s['items'][0]['reason'] ?? 'Customer return') : null, 'ewbn' => $s['eway_bill'],
-            'drop_location' => $loc($s['to']), 'pickup_location' => $loc($s['from']), 'return_location' => $loc($s['return_to']),
+            'return_reason' => $mode === 'Pickup' ? ($s['items'][0]['reason'] ?? 'Customer return') : '', 'ewbn' => $s['eway_bill'],
+            'drop_location' => $loc($customer), 'pickup_location' => $loc($seller), 'return_location' => $loc($s['return_to']),
         ], fn ($v) => $v !== null) + ['cod_amount' => $mode === 'COD' ? self::rupees($s['cod_minor']) : 0, 'consignee_gst_amount' => 0]]);
         if (! $r->ok()) {
             return $r->failure();

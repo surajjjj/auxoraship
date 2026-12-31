@@ -20,6 +20,7 @@ use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\Warehouse;
 use App\Models\WarehouseProviderLocation;
+use App\Modules\Connectors\Accounts;
 use App\Modules\Connectors\Registry;
 use App\Modules\Events\Outbox;
 use App\Modules\Files\Http\FileController;
@@ -239,7 +240,9 @@ final class ShipmentController
             return $p;
         });
         $loc = WarehouseProviderLocation::where('warehouse_id', $w->id)->where('integration_account_id', $a->id)->value('provider_location_id') ?? $w->name;
-        $x = Registry::safely($a, fn () => Registry::courier($a)->pickup(['date' => $p->pickup_date->toDateString(), 'slot_start' => $d['slot_start'] ?? null, 'location_id' => $loc, 'packages' => $boxes]));
+        $x = Registry::safely($a, fn () => Registry::courier($a)->pickup(['date' => $p->pickup_date->toDateString(), 'slot_start' => $d['slot_start'] ?? null, 'slot_end' => $d['slot_end'] ?? null, 'location_id' => $loc, 'packages' => $boxes,
+            'weight_g' => (int) Package::whereIn('shipment_id', $list->pluck('id'))->sum('weight_g'), 'warehouse' => Accounts::warehouse($w),
+            'shipments' => $list->map(fn ($s) => ['awb' => $s->awbs->firstWhere('is_primary', true)?->awb_number, 'ref' => $s->provider_shipment_id, 'service_code' => $s->courierService->provider_service_code, 'payment_method' => $s->payment_method])->all()]));
         $p->update(['status' => $x->isOk() ? 'confirmed' : 'failed', 'provider_pickup_id' => $x->data['pickup_id'] ?? null]);
         Outbox::emit($x->isOk() ? 'pickup.confirmed' : 'pickup.failed', $p, ['pickup_id' => $p->id, 'pickup_date' => $p->pickup_date->toDateString(), 'packages' => $boxes, 'error' => $x->message]);
         if ($x->isOk()) {
@@ -252,7 +255,7 @@ final class ShipmentController
     /** All shipments must leave the same warehouse with the same courier account. */
     private function together(array $ids, string $warehouse, string $account, array $status)
     {
-        $list = Scope::shipments()->whereIn('id', $ids)->with('courierService')->get();
+        $list = Scope::shipments()->whereIn('id', $ids)->with('courierService', 'awbs')->get();
         foreach ($ids as $k => $id) {
             $s = $list->firstWhere('id', $id) ?? throw Problem::invalid("shipment_ids.$k", 'This shipment does not exist.');
             if ($s->warehouse_id !== $warehouse || $s->courierService?->integration_account_id !== $account || $s->direction === 'reverse') {

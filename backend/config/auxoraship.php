@@ -12,9 +12,6 @@ return [
     // The test courier returns TEST numbers and moves no parcels. Accounts made with it are always marked as test.
     'test_courier_enabled' => env('TEST_COURIER_ENABLED', true),
 
-    // The Ekart adapter follows an unofficial client. Switch it on only after checking it against Ekart's own document.
-    'ekart_enabled' => env('EKART_ENABLED', false),
-
     // Only for local development and tests. Never true on a public server.
     'allow_private_urls' => env('ALLOW_PRIVATE_URLS', false),
 

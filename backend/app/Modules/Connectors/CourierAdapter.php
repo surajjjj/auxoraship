@@ -35,6 +35,12 @@ abstract class CourierAdapter
     /** Services to create when the account is connected: [{code, name, mode, cod, reverse, multi, max_weight_g, divisor}]. */
     abstract public static function services(): array;
 
+    /** Services that differ for each account, such as the couriers inside an aggregator. Read after every good login test. */
+    public function accountServices(): ?Result
+    {
+        return null;
+    }
+
     /** A real call that proves the login works and books nothing. */
     abstract public function check(): Result;
 
@@ -73,7 +79,10 @@ abstract class CourierAdapter
         return Result::unavailable('This courier does not document a label API. Auxoraship prints its own label with the courier barcode.');
     }
 
-    /** data: {pickup_id} */
+    /**
+     * Gets date, slot_start, slot_end, location_id, packages, weight_g, warehouse and shipments: [{awb, ref, service_code, payment_method}].
+     * data: {pickup_id}
+     */
     public function pickup(array $p): Result
     {
         return Result::unavailable('This courier does not document a pickup request API. Ask for the pickup in the courier panel.');
@@ -134,7 +143,7 @@ abstract class CourierAdapter
     {
         $given = $headers['authorization'][0] ?? $headers['x-api-key'][0] ?? $headers['x-webhook-token'][0] ?? '';
 
-        return hash_equals($secret, preg_replace('/^(Bearer|Token)\s+/i', '', $given));
+        return hash_equals($secret, (string) preg_replace('/^(Bearer|Token)\s+/i', '', $given));
     }
 
     /**

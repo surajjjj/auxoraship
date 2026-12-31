@@ -30,7 +30,7 @@ final class NdrService
     /** What each courier documents. Everything else is shown as not available. */
     private const BY_COURIER = [
         'delhivery' => ['reattempt', 'reschedule', 'update_address', 'update_phone'], 'shadowfax' => ['reattempt', 'update_address', 'update_phone', 'return_to_origin'],
-        'amazon_shipping' => ['reattempt', 'reschedule', 'update_address', 'return_to_origin'], 'ekart' => self::ACTIONS, 'test_courier' => self::ACTIONS,
+        'amazon_shipping' => ['reattempt', 'reschedule', 'update_address', 'return_to_origin'], 'ekart' => self::ACTIONS, 'shipway' => self::ACTIONS, 'shiprocket' => self::ACTIONS, 'test_courier' => self::ACTIONS,
     ];
 
     public static function reason(?string $text): string
@@ -145,7 +145,7 @@ final class NdrService
         $p = $a->payload ?? [];
         $address = is_array($p['address'] ?? null) ? implode(', ', array_filter(array_intersect_key($p['address'], array_flip(['line1', 'line2', 'landmark', 'city', 'state', 'postal_code'])))) : ($p['address'] ?? null);
         $r = in_array($a->action, self::allowed($s), true)
-            ? Registry::safely($account, fn () => Registry::courier($account)->ndr($awb->awb_number, $a->action, array_filter(['date' => $p['reschedule_on'] ?? null, 'address' => $address, 'phone' => $p['phone'] ?? null, 'note' => $p['note'] ?? null])))
+            ? Registry::safely($account, fn () => Registry::courier($account)->ndr($awb->awb_number, $a->action, array_filter(['date' => $p['reschedule_on'] ?? null, 'address' => $address, 'phone' => $p['phone'] ?? null, 'note' => $p['note'] ?? null, 'ref' => $s->provider_shipment_id])))
             : Result::unavailable("{$account->label} does not document this action by API. Do it in the courier panel.");
         DB::transaction(function () use ($a, $c, $s, $r) {
             $pending = ! empty($r->data['pending']);
