@@ -43,13 +43,13 @@ final class Stock
                 // Damaged pieces leave the sellable count and are counted apart.
                 $n = abs($quantity);
                 if ($v->on_hand - $v->reserved < $n) {
-                    throw Problem::conflict('not_enough_stock', "Only ".($v->on_hand - $v->reserved)." free pieces of {$sku->code} are here.");
+                    throw Problem::conflict('not_enough_stock', 'Only '.($v->on_hand - $v->reserved)." free pieces of {$sku->code} are here.");
                 }
                 $v->update(['on_hand' => $v->on_hand - $n, 'damaged' => $v->damaged + $n, 'lock_version' => $v->lock_version + 1]);
                 $quantity = -$n;
             } else {
                 if ($v->on_hand + $quantity < $v->reserved) {
-                    throw Problem::conflict('not_enough_stock', "Only ".($v->on_hand - $v->reserved)." free pieces of {$sku->code} are here.");
+                    throw Problem::conflict('not_enough_stock', 'Only '.($v->on_hand - $v->reserved)." free pieces of {$sku->code} are here.");
                 }
                 $v->update(['on_hand' => $v->on_hand + $quantity, 'lock_version' => $v->lock_version + 1]);
             }

@@ -3,7 +3,9 @@
 namespace App\Modules\Intelligence\Http;
 
 use App\Models\AiPrediction;
+use App\Models\Order;
 use App\Models\ReportExport;
+use App\Models\Shipment;
 use App\Modules\Files\Http\FileController;
 use App\Modules\Intelligence\Ask;
 use App\Modules\Intelligence\MakeReport;
@@ -27,7 +29,7 @@ final class InsightController
     {
         $q = Listing::filter($r, AiPrediction::query(), ['type', 'label', 'subject_type', 'subject_id']);
 
-        return Listing::page($r, $q, fn ($p) => $p->only('id', 'type', 'subject_type', 'subject_id', 'score', 'label', 'reasons', 'model_version', 'created_at') + ['subject' => $p->subject_type === 'orders' ? \App\Models\Order::whereKey($p->subject_id)->value('order_number') : ($p->subject_type === 'shipments' ? \App\Models\Shipment::whereKey($p->subject_id)->value('number') : null)]);
+        return Listing::page($r, $q, fn ($p) => $p->only('id', 'type', 'subject_type', 'subject_id', 'score', 'label', 'reasons', 'model_version', 'created_at') + ['subject' => $p->subject_type === 'orders' ? Order::whereKey($p->subject_id)->value('order_number') : ($p->subject_type === 'shipments' ? Shipment::whereKey($p->subject_id)->value('number') : null)]);
     }
 
     public function ask(Request $r)

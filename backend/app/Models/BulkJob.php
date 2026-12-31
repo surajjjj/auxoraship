@@ -9,6 +9,8 @@ class BulkJob extends TenantModel
 {
     protected $table = 'bulk_jobs';
 
+    protected $attributes = ['status' => 'queued', 'total' => 0, 'succeeded' => 0, 'failed' => 0, 'results' => '[]'];
+
     protected $casts = [
         'total' => 'integer',
         'results' => 'array',

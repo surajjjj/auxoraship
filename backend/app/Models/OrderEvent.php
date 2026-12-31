@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Status and edit history. */
 class OrderEvent extends TenantModel
@@ -16,8 +17,8 @@ class OrderEvent extends TenantModel
         'created_at' => 'immutable_datetime',
     ];
 
-    public function order(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Order::class, 'order_id');
+        return $this->belongsTo(Order::class, 'order_id');
     }
 }

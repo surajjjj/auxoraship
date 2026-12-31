@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Immutable definition of each version. */
 class CustomConnectorVersion extends TenantModel
@@ -17,23 +19,23 @@ class CustomConnectorVersion extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function customConnector(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function customConnector(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CustomConnector::class, 'custom_connector_id');
+        return $this->belongsTo(CustomConnector::class, 'custom_connector_id');
     }
 
-    public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function customConnectorTests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function customConnectorTests(): HasMany
     {
-        return $this->hasMany(\App\Models\CustomConnectorTest::class, 'custom_connector_version_id');
+        return $this->hasMany(CustomConnectorTest::class, 'custom_connector_version_id');
     }
 
-    public function integrationAccounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function integrationAccounts(): HasMany
     {
-        return $this->hasMany(\App\Models\IntegrationAccount::class, 'custom_connector_version_id');
+        return $this->hasMany(IntegrationAccount::class, 'custom_connector_version_id');
     }
 }

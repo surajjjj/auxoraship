@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Last serviceability answer from a provider. */
 class ServiceabilityCache extends TenantModel
@@ -19,8 +20,8 @@ class ServiceabilityCache extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function courierService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierService(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierService::class, 'courier_service_id');
+        return $this->belongsTo(CourierService::class, 'courier_service_id');
     }
 }

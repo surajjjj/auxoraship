@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Lines of a GST invoice. */
 class InvoiceLine extends TenantModel
@@ -19,8 +20,8 @@ class InvoiceLine extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function invoice(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function invoice(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Invoice::class, 'invoice_id');
+        return $this->belongsTo(Invoice::class, 'invoice_id');
     }
 }

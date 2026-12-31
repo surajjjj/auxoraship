@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Domain events saved with the change that made them. */
 class OutboxEvent extends TenantModel
 {
     protected $table = 'outbox_events';
+
+    protected $attributes = ['event_version' => 1];
 
     protected $casts = [
         'event_version' => 'integer',
@@ -19,13 +22,13 @@ class OutboxEvent extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function webhookDeliveries(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function webhookDeliveries(): HasMany
     {
-        return $this->hasMany(\App\Models\WebhookDelivery::class, 'outbox_event_id');
+        return $this->hasMany(WebhookDelivery::class, 'outbox_event_id');
     }
 
-    public function automationRunsByTriggerEvent(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function automationRunsByTriggerEvent(): HasMany
     {
-        return $this->hasMany(\App\Models\AutomationRun::class, 'trigger_event_id');
+        return $this->hasMany(AutomationRun::class, 'trigger_event_id');
     }
 }

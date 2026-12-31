@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Product master. */
 class Product extends TenantModel
 {
     protected $table = 'products';
+
+    protected $attributes = ['is_active' => true];
 
     protected $casts = [
         'tax_rate_bp' => 'integer',
@@ -16,8 +19,8 @@ class Product extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function skus(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function skus(): HasMany
     {
-        return $this->hasMany(\App\Models\Sku::class, 'product_id');
+        return $this->hasMany(Sku::class, 'product_id');
     }
 }

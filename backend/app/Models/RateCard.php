@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Contract prices, versioned by date. */
 class RateCard extends TenantModel
 {
     protected $table = 'rate_cards';
+
+    protected $attributes = ['fuel_bp' => 0, 'cod_fixed_minor' => 0, 'cod_bp' => 0, 'status' => 'draft'];
 
     protected $casts = [
         'valid_from' => 'immutable_date:Y-m-d',
@@ -20,23 +24,23 @@ class RateCard extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 
-    public function courierService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierService(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierService::class, 'courier_service_id');
+        return $this->belongsTo(CourierService::class, 'courier_service_id');
     }
 
-    public function rateCardSlabs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rateCardSlabs(): HasMany
     {
-        return $this->hasMany(\App\Models\RateCardSlab::class, 'rate_card_id');
+        return $this->hasMany(RateCardSlab::class, 'rate_card_id');
     }
 
-    public function rateCardSurcharges(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rateCardSurcharges(): HasMany
     {
-        return $this->hasMany(\App\Models\RateCardSurcharge::class, 'rate_card_id');
+        return $this->hasMany(RateCardSurcharge::class, 'rate_card_id');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Quoted and billed cost of a shipment. */
 class ShipmentCharge extends TenantModel
@@ -15,18 +16,18 @@ class ShipmentCharge extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function courierInvoiceLine(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierInvoiceLine(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierInvoiceLine::class, 'courier_invoice_line_id');
+        return $this->belongsTo(CourierInvoiceLine::class, 'courier_invoice_line_id');
     }
 
-    public function journal(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function journal(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\LedgerJournal::class, 'journal_id');
+        return $this->belongsTo(LedgerJournal::class, 'journal_id');
     }
 }

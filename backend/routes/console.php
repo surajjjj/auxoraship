@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Awb;
 use App\Models\ImportJob;
 use App\Models\ReportExport;
 use App\Models\User;
@@ -49,7 +48,7 @@ Artisan::command('auxoraship:retain {--days=90}', function () {
     // These logs refuse changes, so the owner lifts the guard for this one statement. Bookings keep their proof.
     $n = $db->transaction(function () use ($db, $days) {
         $db->statement('alter table provider_requests disable trigger user');
-        $n = $db->delete("delete from provider_requests p where created_at < now() - make_interval(days => ?) and not exists (select 1 from awbs a where a.provider_request_id = p.id) and not exists (select 1 from booking_attempts b where b.provider_request_id = p.id)", [$days]);
+        $n = $db->delete('delete from provider_requests p where created_at < now() - make_interval(days => ?) and not exists (select 1 from awbs a where a.provider_request_id = p.id) and not exists (select 1 from booking_attempts b where b.provider_request_id = p.id)', [$days]);
         $db->statement('alter table provider_requests enable trigger user');
 
         return $n;
@@ -63,7 +62,7 @@ Artisan::command('auxoraship:setup', function () {
     $this->info('Connectors, permissions and pincodes are up to date.');
 })->purpose('Write the connector catalogue, permissions and pincodes. Run it after every deploy');
 
-Artisan::command('auxoraship:rewrap', function () use ($each) {
+Artisan::command('auxoraship:rewrap', function () {
     $n = 0;
     Tenancy::each(function () use (&$n) {
         $n += Vault::rewrap();

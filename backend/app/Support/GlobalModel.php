@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,6 +18,6 @@ abstract class GlobalModel extends Model
 
     protected function serializeDate(\DateTimeInterface $date): string
     {
-        return \Carbon\CarbonImmutable::instance($date)->utc()->format('Y-m-d\TH:i:s\Z');
+        return CarbonImmutable::instance($date)->utc()->format('Y-m-d\TH:i:s\Z');
     }
 }

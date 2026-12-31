@@ -2,6 +2,8 @@
 
 namespace App\Modules\Connectors\Custom;
 
+use Carbon\CarbonImmutable;
+
 /**
  * The mapping language of the integration builder. It reads data by path and applies named changes. It never runs code.
  * A rule is {"path": "a.b.0.c", "default": x, "transform": ["trim", "minor", {"map": {"A": "b"}}, {"prefix": "x"}]} or {"value": x}.
@@ -50,7 +52,7 @@ final class Mapper
         return match ($t) {
             'trim' => trim((string) $v), 'upper' => mb_strtoupper((string) $v), 'lower' => mb_strtolower((string) $v), 'string' => (string) $v, 'integer' => (int) $v, 'number' => (float) $v,
             'minor' => (int) round(((float) str_replace(',', '', (string) $v)) * 100), 'rupees' => round(((int) $v) / 100, 2), 'grams' => (int) round(((float) $v) * 1000),
-            'date' => \Carbon\CarbonImmutable::parse(is_numeric($v) ? '@'.(strlen((string) (int) $v) > 11 ? intdiv((int) $v, 1000) : $v) : $v, 'Asia/Kolkata')->utc()->toIso8601ZuluString(),
+            'date' => CarbonImmutable::parse(is_numeric($v) ? '@'.(strlen((string) (int) $v) > 11 ? intdiv((int) $v, 1000) : $v) : $v, 'Asia/Kolkata')->utc()->toIso8601ZuluString(),
             'digits' => preg_replace('/\D/', '', (string) $v), 'yes' => in_array(strtolower((string) $v), ['1', 'true', 'yes', 'y', 'success', 'ok'], true),
             default => throw new \InvalidArgumentException("Unknown change: $t"),
         };

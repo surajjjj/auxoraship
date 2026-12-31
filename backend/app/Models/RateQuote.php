@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One price from one service. */
 class RateQuote extends TenantModel
@@ -24,23 +26,23 @@ class RateQuote extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function rateRequest(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function rateRequest(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\RateRequest::class, 'rate_request_id');
+        return $this->belongsTo(RateRequest::class, 'rate_request_id');
     }
 
-    public function courierService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierService(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierService::class, 'courier_service_id');
+        return $this->belongsTo(CourierService::class, 'courier_service_id');
     }
 
-    public function allocationDecisionsBySelectedQuote(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function allocationDecisionsBySelectedQuote(): HasMany
     {
-        return $this->hasMany(\App\Models\AllocationDecision::class, 'selected_quote_id');
+        return $this->hasMany(AllocationDecision::class, 'selected_quote_id');
     }
 
-    public function shipments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipments(): HasMany
     {
-        return $this->hasMany(\App\Models\Shipment::class, 'rate_quote_id');
+        return $this->hasMany(Shipment::class, 'rate_quote_id');
     }
 }

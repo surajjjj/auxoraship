@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Row errors from an import. */
 class ImportJobError extends TenantModel
@@ -15,8 +16,8 @@ class ImportJobError extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function importJob(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function importJob(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ImportJob::class, 'import_job_id');
+        return $this->belongsTo(ImportJob::class, 'import_job_id');
     }
 }

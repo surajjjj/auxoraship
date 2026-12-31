@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Roles held by a member. */
 class MembershipRole extends TenantModel
@@ -14,13 +15,13 @@ class MembershipRole extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function membership(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function membership(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Membership::class, 'membership_id');
+        return $this->belongsTo(Membership::class, 'membership_id');
     }
 
-    public function role(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function role(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Role::class, 'role_id');
+        return $this->belongsTo(Role::class, 'role_id');
     }
 }

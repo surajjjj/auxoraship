@@ -12,6 +12,7 @@ use App\Models\IntegrationAccount;
 use App\Models\Invoice;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Models\LedgerJournal;
 use App\Models\Order;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
@@ -19,6 +20,7 @@ use App\Models\Refund;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Models\WeightDiscrepancy;
+use App\Modules\Files\Http\FileController;
 use App\Modules\Finance\Billing;
 use App\Modules\Finance\Invoicing;
 use App\Modules\Finance\Ledger;
@@ -28,7 +30,9 @@ use App\Modules\Shipments\Documents;
 use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\Problem;
+use App\Support\Settings;
 use App\Support\Tenancy;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -48,8 +52,8 @@ final class FinanceController
             $q->whereIn('account_id', LedgerAccount::whereIn('code', explode(',', $c))->select('id'));
         }
         if ($r->query('from') || $r->query('to')) {
-            $q->whereIn('journal_id', \App\Models\LedgerJournal::query()->when($r->query('from'), fn ($x, $v) => $x->where('occurred_at', '>=', \Carbon\CarbonImmutable::parse($v, 'Asia/Kolkata')->utc()))
-                ->when($r->query('to'), fn ($x, $v) => $x->where('occurred_at', '<=', \Carbon\CarbonImmutable::parse($v, 'Asia/Kolkata')->endOfDay()->utc()))->select('id'));
+            $q->whereIn('journal_id', LedgerJournal::query()->when($r->query('from'), fn ($x, $v) => $x->where('occurred_at', '>=', CarbonImmutable::parse($v, 'Asia/Kolkata')->utc()))
+                ->when($r->query('to'), fn ($x, $v) => $x->where('occurred_at', '<=', CarbonImmutable::parse($v, 'Asia/Kolkata')->endOfDay()->utc()))->select('id'));
         }
 
         return Listing::page($r, $q, fn ($e) => ['id' => $e->id, 'journal_id' => $e->journal_id, 'type' => $e->journal->type, 'account_code' => $e->account->code, 'account_name' => $e->account->name, 'amount_minor' => $e->amount_minor, 'currency' => $e->currency, 'occurred_at' => $e->journal->occurred_at, 'source_type' => $e->journal->source_type, 'source_id' => $e->journal->source_id, 'memo' => $e->journal->memo]);
@@ -157,7 +161,7 @@ final class FinanceController
     private function openDispute(Request $r, $about)
     {
         $d = $r->validate(self::DISPUTE);
-        \App\Modules\Files\Http\FileController::own($d['evidence_keys'] ?? []);
+        FileController::own($d['evidence_keys'] ?? []);
 
         return response()->json(Billing::dispute($about, $d)->refresh()->only('id', 'number', 'claimed_minor', 'settled_minor', 'status', 'provider_ticket'), 201);
     }
@@ -237,7 +241,7 @@ final class FinanceController
         return response()->json(['data' => DB::select("select a.id as integration_account_id, a.label as account, count(*) as parcels, sum(s.cod_amount_minor)::bigint as due_minor, min(s.delivered_at) as oldest,
             coalesce(sum(s.cod_amount_minor) filter (where s.delivered_at < now() - make_interval(days => ?)),0)::bigint as late_minor
             from shipments s join courier_services cs on cs.id=s.courier_service_id join integration_accounts a on a.id=cs.integration_account_id
-            where s.tenant_id=? and not s.is_test and s.status='delivered' and s.cod_amount_minor>0 and not exists (select 1 from cod_remittance_lines l where l.shipment_id=s.id) group by 1,2 order by 4 desc", [(int) \App\Support\Settings::get('cod_remit_days'), Tenancy::require()])]);
+            where s.tenant_id=? and not s.is_test and s.status='delivered' and s.cod_amount_minor>0 and not exists (select 1 from cod_remittance_lines l where l.shipment_id=s.id) group by 1,2 order by 4 desc", [(int) Settings::get('cod_remit_days'), Tenancy::require()])]);
     }
 
     // ---- Tax invoices

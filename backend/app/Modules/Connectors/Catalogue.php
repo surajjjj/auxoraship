@@ -4,7 +4,6 @@ namespace App\Modules\Connectors;
 
 use App\Modules\Platform\Access;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /** The list of providers with what each one really supports, and where that is documented. Written by the owner role at deploy. */
 final class Catalogue
@@ -54,6 +53,16 @@ final class Catalogue
             'india_post' => ['India Post', 'courier', 'planned', null, 'Can be connected in the integration builder once you have the API document.', 'india_post', $planned],
             'amazon_seller' => ['Amazon marketplace orders', 'channel', 'planned', null, 'Not built yet.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
             'flipkart' => ['Flipkart marketplace orders', 'channel', 'planned', null, 'Not built yet.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'bigcommerce' => ['BigCommerce', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'opencart' => ['OpenCart', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'prestashop' => ['PrestaShop', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'wix' => ['Wix', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'meesho' => ['Meesho marketplace orders', 'channel', 'planned', null, 'Not built yet.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'dhl' => ['DHL', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'dhl', $planned],
+            'fedex' => ['FedEx', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'fedex', $planned],
+            'aramex' => ['Aramex', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'aramex', $planned],
+            'shiprocket' => ['Shiprocket (aggregator)', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'shiprocket', $planned],
+            'shipway' => ['Shipway (aggregator)', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'shipway', $planned],
             'magento' => ['Magento', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
         ];
     }

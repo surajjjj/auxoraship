@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\GlobalModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** What the provider really supports, with evidence. */
 class ConnectorCapability extends GlobalModel
@@ -15,8 +16,8 @@ class ConnectorCapability extends GlobalModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function connectorVersion(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function connectorVersion(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ConnectorVersion::class, 'connector_version_id');
+        return $this->belongsTo(ConnectorVersion::class, 'connector_version_id');
     }
 }

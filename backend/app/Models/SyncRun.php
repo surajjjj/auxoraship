@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Each poll, import or reconcile run. */
 class SyncRun extends TenantModel
 {
     protected $table = 'sync_runs';
+
+    protected $attributes = ['read_count' => 0, 'changed_count' => 0, 'error_count' => 0];
 
     protected $casts = [
         'read_count' => 'integer',
@@ -18,8 +21,8 @@ class SyncRun extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 }

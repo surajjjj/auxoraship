@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\GlobalModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Raw provider status to Auxoraship status. */
 class ConnectorStatusMap extends GlobalModel
 {
     protected $table = 'connector_status_maps';
+
+    protected $attributes = ['is_ndr' => false];
 
     protected $casts = [
         'is_ndr' => 'boolean',
@@ -15,8 +18,8 @@ class ConnectorStatusMap extends GlobalModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function connector(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function connector(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Connector::class, 'connector_id');
+        return $this->belongsTo(Connector::class, 'connector_id');
     }
 }

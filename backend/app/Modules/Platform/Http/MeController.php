@@ -4,11 +4,11 @@ namespace App\Modules\Platform\Http;
 
 use App\Models\Notification;
 use App\Models\Tenant;
-use App\Models\User;
 use App\Models\UserMfaMethod;
 use App\Modules\Connectors\Vault;
 use App\Modules\Platform\Access;
 use App\Modules\Platform\Totp;
+use App\Support\Actor;
 use App\Support\Audit;
 use App\Support\Problem;
 use App\Support\Settings;
@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 final class MeController
 {
@@ -70,7 +71,7 @@ final class MeController
 
     public function changePassword(Request $r)
     {
-        $d = $r->validate(['current' => 'required|string', 'password' => ['required', 'string', \Illuminate\Validation\Rules\Password::min(10)->letters()->numbers()]]);
+        $d = $r->validate(['current' => 'required|string', 'password' => ['required', 'string', Password::min(10)->letters()->numbers()]]);
         $u = Auth::user();
         if (! Hash::check($d['current'], $u->password_hash)) {
             throw Problem::invalid('current', 'The current password is not right.');
@@ -164,6 +165,6 @@ final class MeController
         if (! $u->is_platform_admin) {
             throw new Problem(403, 'missing_permission', 'Only Auxoraship staff can see this.');
         }
-        \App\Support\Actor::become(new \App\Support\Actor('support', $u->id));
+        Actor::become(new Actor('support', $u->id));
     }
 }

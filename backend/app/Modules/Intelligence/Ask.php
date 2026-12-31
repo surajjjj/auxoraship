@@ -4,6 +4,7 @@ namespace App\Modules\Intelligence;
 
 use App\Support\Problem;
 use App\Support\Settings;
+use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -76,7 +77,7 @@ final class Ask
 
     private static function query(string $metric, ?string $group, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $tenant = \App\Support\Tenancy::require();
+        $tenant = Tenancy::require();
         $tz = Settings::timezone();
         $orders = in_array($metric, ['orders', 'sales'], true);
         $q = $orders ? DB::table('orders as o')->where('o.tenant_id', $tenant)->where('o.status', '!=', 'cancelled')->whereBetween('o.placed_at', [$from->utc(), $to->utc()])
@@ -98,9 +99,9 @@ final class Ask
         }
         $by = match ($group) {
             'courier' => tap("coalesce(c.name, 'Unknown')", fn () => $q->leftJoin('courier_services as cs', 'cs.id', '=', 's.courier_service_id')->leftJoin('couriers as c', 'c.id', '=', 'cs.courier_id')),
-            'state', 'city', 'pincode' => tap("coalesce(initcap(a.".['state' => 'state', 'city' => 'city', 'pincode' => 'postal_code'][$group]."), 'Unknown')", fn () => $q->leftJoin('order_addresses as a', fn ($j) => $j->on('a.order_id', '=', 'o.id')->where('a.type', 'shipping'))),
+            'state', 'city', 'pincode' => tap('coalesce(initcap(a.'.['state' => 'state', 'city' => 'city', 'pincode' => 'postal_code'][$group]."), 'Unknown')", fn () => $q->leftJoin('order_addresses as a', fn ($j) => $j->on('a.order_id', '=', 'o.id')->where('a.type', 'shipping'))),
             'channel' => tap('ch.name', fn () => $q->join('sales_channels as ch', 'ch.id', '=', 'o.sales_channel_id')), 'payment' => 'o.payment_method', 'reason' => 'n.reason',
-            'day' => "to_char((".($orders ? 'o.placed_at' : 's.provider_confirmed_at').") at time zone '".str_replace("'", '', $tz)."', 'YYYY-MM-DD')", default => null,
+            'day' => 'to_char(('.($orders ? 'o.placed_at' : 's.provider_confirmed_at').") at time zone '".str_replace("'", '', $tz)."', 'YYYY-MM-DD')", default => null,
         };
         if (! $by) {
             return [['name' => 'Total', 'value' => ($v = $q->selectRaw("$value as v")->value('v')) === null ? null : (float) $v]];

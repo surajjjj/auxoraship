@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Request counts for usage analytics. */
 class ApiUsageDaily extends TenantModel
 {
     protected $table = 'api_usage_daily';
+
+    protected $attributes = ['request_count' => 0, 'error_count' => 0];
 
     protected $casts = [
         'usage_date' => 'immutable_date:Y-m-d',
@@ -18,8 +21,8 @@ class ApiUsageDaily extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function apiClient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function apiClient(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ApiClient::class, 'api_client_id');
+        return $this->belongsTo(ApiClient::class, 'api_client_id');
     }
 }

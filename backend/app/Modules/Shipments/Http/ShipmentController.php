@@ -11,6 +11,8 @@ use App\Models\ImportJob;
 use App\Models\IntegrationAccount;
 use App\Models\Manifest;
 use App\Models\ManifestShipment;
+use App\Models\Order;
+use App\Models\Package;
 use App\Models\Pickup;
 use App\Models\PickupShipment;
 use App\Models\ReportExport;
@@ -20,6 +22,9 @@ use App\Models\Warehouse;
 use App\Models\WarehouseProviderLocation;
 use App\Modules\Connectors\Registry;
 use App\Modules\Events\Outbox;
+use App\Modules\Files\Http\FileController;
+use App\Modules\Intelligence\Http\InsightController;
+use App\Modules\Orders\OrderService;
 use App\Modules\Rates\Allocator;
 use App\Modules\Rates\Http\RateController;
 use App\Modules\Rates\RateEngine;
@@ -52,7 +57,7 @@ final class ShipmentController
             $q->whereIn('id', Awb::where('awb_number', $a)->select('shipment_id'));
         }
         if ($s = trim((string) $r->query('q'))) {
-            $q->where(fn ($x) => $x->where('number', 'ilike', '%'.addcslashes($s, '%_\\').'%')->orWhereIn('id', Awb::where('awb_number', 'ilike', addcslashes($s, '%_\\').'%')->select('shipment_id'))->orWhereIn('order_id', \App\Models\Order::where('order_number', 'ilike', '%'.addcslashes($s, '%_\\').'%')->select('id')));
+            $q->where(fn ($x) => $x->where('number', 'ilike', '%'.addcslashes($s, '%_\\').'%')->orWhereIn('id', Awb::where('awb_number', 'ilike', addcslashes($s, '%_\\').'%')->select('shipment_id'))->orWhereIn('order_id', Order::where('order_number', 'ilike', '%'.addcslashes($s, '%_\\').'%')->select('id')));
         }
         if ($id = $r->query('integration_account_id')) {
             $q->whereIn('courier_service_id', CourierService::where('integration_account_id', $id)->select('id'));
@@ -89,7 +94,7 @@ final class ShipmentController
                 $s = BookingService::start($s, $d['rate_quote_id'] ?? null, $d['courier_service_id'] ?? null, $d['override_reason'] ?? null);
             } catch (Problem $e) {
                 ShipmentService::dropDraft($s);
-                \App\Modules\Orders\OrderService::settle($s->order);
+                OrderService::settle($s->order);
                 throw $e;
             }
         }
@@ -174,13 +179,13 @@ final class ShipmentController
             return response()->json($out + ['document' => $doc ? Documents::present(Document::findOrFail($doc['document_id'])) : null]);
         }
         if ($j = ImportJob::find($id)) {
-            return response()->json(\App\Modules\Files\Http\FileController::import($j, true));
+            return response()->json(FileController::import($j, true));
         }
 
         $e = ReportExport::findOrFail($id);
-        \App\Modules\Intelligence\Http\InsightController::type($e->type);
+        InsightController::type($e->type);
 
-        return response()->json(\App\Modules\Files\Http\FileController::report($e));
+        return response()->json(FileController::report($e));
     }
 
     public function documents(Request $r, string $id)
@@ -223,7 +228,7 @@ final class ShipmentController
         $a = IntegrationAccount::where('kind', 'courier')->where('status', 'active')->findOrFail($d['integration_account_id']);
         $w = Warehouse::findOrFail($d['warehouse_id']);
         $list = $this->together($d['shipment_ids'], $w->id, $a->id, ['booked']);
-        $boxes = (int) \App\Models\Package::whereIn('shipment_id', $list->pluck('id'))->count();
+        $boxes = (int) Package::whereIn('shipment_id', $list->pluck('id'))->count();
         $p = DB::transaction(function () use ($d, $list, $boxes) {
             $p = Pickup::create(['warehouse_id' => $d['warehouse_id'], 'integration_account_id' => $d['integration_account_id'], 'pickup_date' => $d['pickup_date'], 'slot_start' => $d['slot_start'] ?? null, 'slot_end' => $d['slot_end'] ?? null, 'expected_packages' => $boxes]);
             foreach ($list as $s) {

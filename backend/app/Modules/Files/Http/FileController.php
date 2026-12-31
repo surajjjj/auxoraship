@@ -16,6 +16,7 @@ use App\Support\Problem;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 final class FileController
@@ -116,7 +117,7 @@ final class FileController
     public static function report(ReportExport $e): array
     {
         return ['id' => $e->id, 'type' => $e->type, 'kind' => 'report', 'status' => ['queued' => 'queued', 'running' => 'running', 'ready' => 'completed', 'failed' => 'failed', 'expired' => 'failed'][$e->status], 'filters' => $e->filters, 'expires_at' => $e->expires_at, 'expired' => $e->status === 'expired', 'created_at' => $e->created_at,
-            'url' => $e->status === 'ready' ? \Illuminate\Support\Facades\URL::temporarySignedRoute('files.report', now()->addMinutes(30), ['tenant' => Tenancy::require(), 'id' => $e->id]) : null];
+            'url' => $e->status === 'ready' ? URL::temporarySignedRoute('files.report', now()->addMinutes(30), ['tenant' => Tenancy::require(), 'id' => $e->id]) : null];
     }
 
     /** Signed, short-lived links; the signature covers the company and the file. */

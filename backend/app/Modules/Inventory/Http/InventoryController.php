@@ -2,10 +2,12 @@
 
 namespace App\Modules\Inventory\Http;
 
+use App\Models\Awb;
 use App\Models\IntegrationAccount;
 use App\Models\InventoryLevel;
 use App\Models\InventoryMovement;
 use App\Models\Location;
+use App\Models\OrderItem;
 use App\Models\Package;
 use App\Models\PostalCode;
 use App\Models\Product;
@@ -30,6 +32,7 @@ use App\Support\Phone;
 use App\Support\Problem;
 use App\Support\Scope;
 use App\Support\Sequence;
+use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -186,7 +189,7 @@ final class InventoryController
             $q->whereIn('sku_id', Sku::where('code', 'ilike', '%'.addcslashes($s, '%_\\').'%')->select('id'));
         }
         if ($r->boolean('low')) {
-            $q->whereRaw('on_hand - reserved <= ?', [(int) \App\Support\Settings::get('low_stock_at')]);
+            $q->whereRaw('on_hand - reserved <= ?', [(int) Settings::get('low_stock_at')]);
         }
 
         return Listing::page($r, $q, self::level(...), ['created_at' => 'created_at', 'on_hand' => 'on_hand']);
@@ -362,7 +365,7 @@ final class InventoryController
         $d = $r->validate(['warehouse_id' => 'required|uuid', 'stage' => 'required|in:receive,pick,pack,dispatch,return', 'barcode' => 'required|string|max:120', 'package_id' => 'nullable|uuid']);
         Scope::warehouse($d['warehouse_id']);
         $code = trim($d['barcode']);
-        $box = Package::where('barcode', $code)->first() ?? Package::whereIn('id', \App\Models\Awb::where('awb_number', $code)->where('status', 'assigned')->select('package_id'))->first();
+        $box = Package::where('barcode', $code)->first() ?? Package::whereIn('id', Awb::where('awb_number', $code)->where('status', 'assigned')->select('package_id'))->first();
         [$result, $message, $package] = match ($d['stage']) {
             'pack' => $this->pack($code, $box, $d['package_id'] ?? null), 'dispatch' => $this->dispatchBox($box, $d['warehouse_id']), default => $this->look($code, $box)
         };
@@ -396,7 +399,7 @@ final class InventoryController
             return ['mismatch', 'Scan the box label first.', null];
         }
         $p = Package::findOrFail($open);
-        $need = (int) ShipmentItem::where('package_id', $p->id)->whereIn('order_item_id', \App\Models\OrderItem::where('sku_id', $sku->id)->select('id'))->sum('quantity');
+        $need = (int) ShipmentItem::where('package_id', $p->id)->whereIn('order_item_id', OrderItem::where('sku_id', $sku->id)->select('id'))->sum('quantity');
         if (! $need) {
             return ['mismatch', "{$sku->code} does not belong in this box.", $p];
         }

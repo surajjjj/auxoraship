@@ -5,6 +5,7 @@ namespace App\Modules\Orders\Http;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SalesChannel;
+use App\Models\Warehouse;
 use App\Modules\Orders\OrderIngestor;
 use App\Modules\Orders\OrderService;
 use App\Modules\Orders\OrderView;
@@ -15,6 +16,7 @@ use App\Support\Listing;
 use App\Support\Phone;
 use App\Support\Problem;
 use App\Support\Scope;
+use App\Support\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -28,9 +30,9 @@ final class OrderController
         if ($s = trim((string) $r->query('q'))) {
             $phone = Phone::e164($s);
             $like = '%'.addcslashes($s, '%_\\').'%';
-            $q->where(fn ($x) => $x->where('order_number', 'ilike', $like)->orWhere('external_order_id', $s)->orWhereIn('id', DB::table('order_addresses')->where('type', 'shipping')->where('tenant_id', \App\Support\Tenancy::require())
+            $q->where(fn ($x) => $x->where('order_number', 'ilike', $like)->orWhere('external_order_id', $s)->orWhereIn('id', DB::table('order_addresses')->where('type', 'shipping')->where('tenant_id', Tenancy::require())
                 ->where(fn ($y) => $y->where('name', 'ilike', $like)->orWhere('postal_code', $s)->when($phone, fn ($z) => $z->orWhere('phone_e164', $phone)))->select('order_id'))
-                ->orWhereIn('id', DB::table('awbs')->join('shipments', 'shipments.id', '=', 'awbs.shipment_id')->where('awbs.awb_number', $s)->where('awbs.tenant_id', \App\Support\Tenancy::require())->select('shipments.order_id')));
+                ->orWhereIn('id', DB::table('awbs')->join('shipments', 'shipments.id', '=', 'awbs.shipment_id')->where('awbs.awb_number', $s)->where('awbs.tenant_id', Tenancy::require())->select('shipments.order_id')));
         }
         if ($tag = $r->query('tag')) {
             $q->whereRaw('? = any(tags)', [$tag]);
@@ -64,7 +66,7 @@ final class OrderController
             throw Problem::invalid('sales_channel_id', 'Orders for this channel come from the store itself. Use an API or manual channel.');
         }
         if (isset($d['warehouse_id'])) {
-            \App\Models\Warehouse::findOrFail($d['warehouse_id']);
+            Warehouse::findOrFail($d['warehouse_id']);
         }
         // The same external_order_id updates the order, so sending it twice never makes two orders.
         $x = OrderIngestor::ingest($c, $d, $type);

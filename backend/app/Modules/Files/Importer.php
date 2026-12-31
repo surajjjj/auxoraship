@@ -6,10 +6,10 @@ use App\Models\CodRemittance;
 use App\Models\CodRemittanceLine;
 use App\Models\CourierInvoice;
 use App\Models\CourierInvoiceLine;
-use App\Models\CourierService;
 use App\Models\ImportJob;
 use App\Models\ImportJobError;
 use App\Models\IntegrationAccount;
+use App\Models\InventoryLevel;
 use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\RateCardSlab;
@@ -227,7 +227,7 @@ final class Importer
             $sku = Sku::where('code', $r['sku'])->first() ?? throw Problem::invalid('sku', "SKU {$r['sku']} does not exist.");
             $w = Warehouse::where('code', $r['warehouse'])->first() ?? throw Problem::invalid('warehouse', "Warehouse {$r['warehouse']} does not exist.");
             $l = Stock::defaultLocation($w->id);
-            $now = (int) \App\Models\InventoryLevel::where('location_id', $l->id)->where('sku_id', $sku->id)->value('on_hand');
+            $now = (int) InventoryLevel::where('location_id', $l->id)->where('sku_id', $sku->id)->value('on_hand');
             $diff = self::whole($r['quantity'], 'quantity') - $now;
             if ($diff) {
                 Stock::move($sku, $l, $diff, 'adjustment', 'import_jobs', $job->id);
@@ -256,7 +256,7 @@ final class Importer
             throw Problem::conflict('duplicate', "Bill {$v['invoice_number']} is already imported.");
         }
         $bad = 0;
-        $inv = DB::transaction(function () use ($job, $data, $v, $a, &$bad) {
+        $inv = DB::transaction(function () use ($job, $data, $v, &$bad) {
             $inv = CourierInvoice::create($v + ['currency' => 'INR', 'subtotal_minor' => 0, 'tax_minor' => 0, 'total_minor' => 0]);
             $bad = self::each($job, $data, function ($r, $n) use ($inv) {
                 if ($r['awb'] === '') {

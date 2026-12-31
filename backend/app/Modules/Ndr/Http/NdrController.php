@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ndr\Http;
 
+use App\Models\Membership;
 use App\Models\NdrAction;
 use App\Models\NdrCase;
 use App\Models\RtoRecord;
@@ -10,6 +11,7 @@ use App\Modules\Ndr\NdrService;
 use App\Modules\Returns\ReturnService;
 use App\Support\Audit;
 use App\Support\Listing;
+use App\Support\Problem;
 use App\Support\Scope;
 use Illuminate\Http\Request;
 
@@ -60,7 +62,7 @@ final class NdrController
         $d = $r->validate(['user_id' => 'nullable|uuid']);
         $c = self::find($id);
         if (! empty($d['user_id'])) {
-            \App\Models\Membership::where('user_id', $d['user_id'])->where('status', 'active')->firstOrFail();
+            Membership::where('user_id', $d['user_id'])->where('status', 'active')->firstOrFail();
         }
         $c->assigned_to = $d['user_id'] ?? null;
         Audit::save('ndr.assigned', $c);
@@ -90,7 +92,7 @@ final class NdrController
         $d = $r->validate(['result' => 'required|in:restocked,damaged,missing']);
         $x = RtoRecord::whereIn('shipment_id', Scope::shipments()->select('shipments.id'))->findOrFail($id);
         if (Shipment::find($x->shipment_id)->status !== 'rto_delivered') {
-            throw \App\Support\Problem::conflict('not_back_yet', 'The courier has not delivered this parcel back yet.');
+            throw Problem::conflict('not_back_yet', 'The courier has not delivered this parcel back yet.');
         }
 
         return response()->json(self::rto(ReturnService::receiveRto($x, $d['result'])->load('shipment.order', 'shipment.awbs')));

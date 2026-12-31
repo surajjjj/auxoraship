@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\Bytea;
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Stored result of each write request. */
 class IdempotencyKey extends TenantModel
@@ -10,7 +12,7 @@ class IdempotencyKey extends TenantModel
     protected $table = 'idempotency_keys';
 
     protected $casts = [
-        'request_hash' => \App\Support\Bytea::class,
+        'request_hash' => Bytea::class,
         'response_status' => 'integer',
         'response_body' => 'array',
         'expires_at' => 'immutable_datetime',
@@ -18,8 +20,8 @@ class IdempotencyKey extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function apiClient(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function apiClient(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ApiClient::class, 'api_client_id');
+        return $this->belongsTo(ApiClient::class, 'api_client_id');
     }
 }

@@ -2,8 +2,8 @@
 
 namespace App\Modules\Returns\Http;
 
-use App\Models\Order;
 use App\Models\ReturnRequest;
+use App\Modules\Files\Http\FileController;
 use App\Modules\Returns\ReturnService;
 use App\Support\Actor;
 use App\Support\Listing;
@@ -67,7 +67,7 @@ final class ReturnController
     public function inspect(Request $r, string $id)
     {
         $d = $r->validate(['return_item_id' => 'required|uuid', 'result' => 'required|in:pass,fail,partial', 'disposition' => 'required|in:restock,repair,scrap,send_back', 'quantity' => 'required|integer|min:1', 'photo_keys' => 'nullable|array|max:10', 'photo_keys.*' => 'string|max:300', 'notes' => 'nullable|string|max:1000']);
-        \App\Modules\Files\Http\FileController::own($d['photo_keys'] ?? []);
+        FileController::own($d['photo_keys'] ?? []);
 
         return self::out(ReturnService::inspect(self::find($id), $d, Actor::current()->userId()), 201);
     }

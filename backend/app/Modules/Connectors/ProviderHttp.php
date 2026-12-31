@@ -27,7 +27,7 @@ final class ProviderHttp
 
     /**
      * @param  array{query?: array, json?: mixed, form?: array, body?: string, type?: string, headers?: array, timeout?: int, basic?: array{string, string}, secret?: bool}  $o
-     *                                                                                                                                                                      secret: the response holds a token, so it is never logged.
+     *                                                                                                                                                                           secret: the response holds a token, so it is never logged.
      */
     public function call(string $operation, string $method, string $url, array $o = []): ProviderResponse
     {

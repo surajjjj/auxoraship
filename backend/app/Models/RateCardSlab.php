@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Price by zone, direction and weight. */
 class RateCardSlab extends TenantModel
@@ -18,8 +19,8 @@ class RateCardSlab extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function rateCard(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function rateCard(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\RateCard::class, 'rate_card_id');
+        return $this->belongsTo(RateCard::class, 'rate_card_id');
     }
 }

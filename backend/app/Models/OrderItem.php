@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Line items. */
 class OrderItem extends TenantModel
 {
     protected $table = 'order_items';
+
+    protected $attributes = ['fulfilled_quantity' => 0, 'cancelled_quantity' => 0, 'returned_quantity' => 0, 'discount_minor' => 0, 'tax_minor' => 0];
 
     protected $casts = [
         'quantity' => 'integer',
@@ -22,28 +26,28 @@ class OrderItem extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function order(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Order::class, 'order_id');
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
-    public function sku(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function sku(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Sku::class, 'sku_id');
+        return $this->belongsTo(Sku::class, 'sku_id');
     }
 
-    public function inventoryReservations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function inventoryReservations(): HasMany
     {
-        return $this->hasMany(\App\Models\InventoryReservation::class, 'order_item_id');
+        return $this->hasMany(InventoryReservation::class, 'order_item_id');
     }
 
-    public function shipmentItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentItems(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentItem::class, 'order_item_id');
+        return $this->hasMany(ShipmentItem::class, 'order_item_id');
     }
 
-    public function returnItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function returnItems(): HasMany
     {
-        return $this->hasMany(\App\Models\ReturnItem::class, 'order_item_id');
+        return $this->hasMany(ReturnItem::class, 'order_item_id');
     }
 }

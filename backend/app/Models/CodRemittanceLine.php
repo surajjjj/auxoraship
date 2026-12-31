@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** COD paid for each AWB. */
 class CodRemittanceLine extends TenantModel
 {
     protected $table = 'cod_remittance_lines';
+
+    protected $attributes = ['match_status' => 'unmatched'];
 
     protected $casts = [
         'expected_minor' => 'integer',
@@ -16,13 +19,13 @@ class CodRemittanceLine extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function codRemittance(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function codRemittance(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CodRemittance::class, 'cod_remittance_id');
+        return $this->belongsTo(CodRemittance::class, 'cod_remittance_id');
     }
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 }

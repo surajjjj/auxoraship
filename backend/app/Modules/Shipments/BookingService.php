@@ -21,6 +21,7 @@ use App\Modules\Connectors\Result;
 use App\Modules\Events\Outbox;
 use App\Modules\Finance\Freight;
 use App\Modules\Finance\Invoicing;
+use App\Modules\Orders\OrderService;
 use App\Modules\Orders\PushTracking;
 use App\Modules\Rates\Allocator;
 use App\Modules\Rates\RateEngine;
@@ -261,7 +262,7 @@ final class BookingService
         if (in_array($s->status, ['draft', 'booking_failed'], true)) {
             DB::transaction(function () use ($s) {
                 ShipmentService::dropDraft($s);
-                \App\Modules\Orders\OrderService::settle($s->order);
+                OrderService::settle($s->order);
             });
 
             return $s;

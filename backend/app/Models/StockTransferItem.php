@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** SKUs in a transfer. */
 class StockTransferItem extends TenantModel
 {
     protected $table = 'stock_transfer_items';
+
+    protected $attributes = ['received_quantity' => 0];
 
     protected $casts = [
         'quantity' => 'integer',
@@ -16,13 +19,13 @@ class StockTransferItem extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function stockTransfer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function stockTransfer(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\StockTransfer::class, 'stock_transfer_id');
+        return $this->belongsTo(StockTransfer::class, 'stock_transfer_id');
     }
 
-    public function sku(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function sku(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Sku::class, 'sku_id');
+        return $this->belongsTo(Sku::class, 'sku_id');
     }
 }

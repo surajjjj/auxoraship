@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One execution. */
 class AutomationRun extends TenantModel
@@ -16,18 +18,18 @@ class AutomationRun extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function automationRuleVersion(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function automationRuleVersion(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\AutomationRuleVersion::class, 'automation_rule_version_id');
+        return $this->belongsTo(AutomationRuleVersion::class, 'automation_rule_version_id');
     }
 
-    public function triggerEvent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function triggerEvent(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\OutboxEvent::class, 'trigger_event_id');
+        return $this->belongsTo(OutboxEvent::class, 'trigger_event_id');
     }
 
-    public function automationRunSteps(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function automationRunSteps(): HasMany
     {
-        return $this->hasMany(\App\Models\AutomationRunStep::class, 'automation_run_id');
+        return $this->hasMany(AutomationRunStep::class, 'automation_run_id');
     }
 }

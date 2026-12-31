@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A store or marketplace shown to the seller. */
 class SalesChannel extends TenantModel
 {
     protected $table = 'sales_channels';
+
+    protected $attributes = ['is_active' => true];
 
     protected $casts = [
         'import_from' => 'immutable_datetime',
@@ -16,23 +20,23 @@ class SalesChannel extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 
-    public function defaultWarehouse(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function defaultWarehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Warehouse::class, 'default_warehouse_id');
+        return $this->belongsTo(Warehouse::class, 'default_warehouse_id');
     }
 
-    public function channelListings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function channelListings(): HasMany
     {
-        return $this->hasMany(\App\Models\ChannelListing::class, 'sales_channel_id');
+        return $this->hasMany(ChannelListing::class, 'sales_channel_id');
     }
 
-    public function orders(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orders(): HasMany
     {
-        return $this->hasMany(\App\Models\Order::class, 'sales_channel_id');
+        return $this->hasMany(Order::class, 'sales_channel_id');
     }
 }

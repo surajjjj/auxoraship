@@ -8,9 +8,9 @@ use App\Models\Shipment;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookSubscription;
 use App\Modules\Automation\Engine;
+use App\Modules\Automation\RunAutomation;
 use App\Modules\Intelligence\Scorer;
 use App\Modules\Notifications\Notifier;
-use App\Support\Tenancy;
 use App\Support\TenantJob;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +67,7 @@ final class PublishEvents extends TenantJob implements ShouldBeUniqueUntilProces
             DeliverWebhook::dispatch($d);
         }
         foreach ($runs as $r) {
-            \App\Modules\Automation\RunAutomation::dispatch($r);
+            RunAutomation::dispatch($r);
         }
     }
 

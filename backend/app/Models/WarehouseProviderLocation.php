@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** The same warehouse registered with a courier. */
 class WarehouseProviderLocation extends TenantModel
 {
     protected $table = 'warehouse_provider_locations';
+
+    protected $attributes = ['status' => 'pending'];
 
     protected $casts = [
         'verified_at' => 'immutable_datetime',
@@ -15,13 +18,13 @@ class WarehouseProviderLocation extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function warehouse(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Warehouse::class, 'warehouse_id');
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
     }
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 }

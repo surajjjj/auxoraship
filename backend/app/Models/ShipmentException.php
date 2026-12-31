@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Problems that need a person. */
 class ShipmentException extends TenantModel
 {
     protected $table = 'shipment_exceptions';
+
+    protected $attributes = ['status' => 'open'];
 
     protected $casts = [
         'resolved_at' => 'immutable_datetime',
@@ -15,13 +18,13 @@ class ShipmentException extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function assignedTo(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function assignedTo(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'assigned_to');
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 }

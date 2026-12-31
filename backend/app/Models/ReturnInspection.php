@@ -2,27 +2,31 @@
 
 namespace App\Models;
 
+use App\Support\PgArray;
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Quality check at the warehouse. */
 class ReturnInspection extends TenantModel
 {
     protected $table = 'return_inspections';
 
+    protected $attributes = ['photos' => '{}'];
+
     protected $casts = [
         'quantity' => 'integer',
-        'photos' => \App\Support\PgArray::class,
+        'photos' => PgArray::class,
         'created_at' => 'immutable_datetime',
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function returnItem(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function returnItem(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ReturnItem::class, 'return_item_id');
+        return $this->belongsTo(ReturnItem::class, 'return_item_id');
     }
 
-    public function inspectedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function inspectedBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'inspected_by');
+        return $this->belongsTo(User::class, 'inspected_by');
     }
 }

@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\ApiClient;
+use App\Models\Tenant;
 use App\Support\Actor;
+use App\Support\PgArray;
 use App\Support\Problem;
 use App\Support\Tenancy;
 use Closure;
@@ -25,7 +27,7 @@ final class ApiKeyAuth
             throw new Problem(401, 'invalid_api_key', 'This API key is wrong, expired or revoked.');
         }
         Tenancy::set($row->tenant_id);
-        if (in_array(\App\Models\Tenant::whereKey($row->tenant_id)->value('status'), ['suspended', 'closed'], true)) {
+        if (in_array(Tenant::whereKey($row->tenant_id)->value('status'), ['suspended', 'closed'], true)) {
             throw new Problem(403, 'company_suspended', 'This company account is switched off. Contact Auxoraship support.');
         }
         $client = ApiClient::findOrFail($row->api_client_id);
@@ -38,7 +40,7 @@ final class ApiKeyAuth
             throw new Problem(429, 'rate_limited', "The limit is $limit requests per minute.", [], ['Retry-After' => RateLimiter::availableIn($key)]);
         }
         RateLimiter::hit($key);
-        Actor::become(new Actor('api_client', $client->id, \App\Support\PgArray::parse($row->scopes), $client->environment));
+        Actor::become(new Actor('api_client', $client->id, PgArray::parse($row->scopes), $client->environment));
 
         // A sandbox key sees only sandbox orders, and none of the pages with real buyers or money.
         if ($client->environment === 'sandbox' && ! $request->is('v1/orders', 'v1/orders/*', 'v1/shipments', 'v1/shipments/*', 'v1/labels', 'v1/jobs/*', 'v1/tracking/*', 'v1/rates/*', 'v1/warehouses', 'v1/connectors', 'v1/connectors/*', 'v1/webhook-*', 'v1/ndr-cases', 'v1/ndr-cases/*', 'v1/rtos', 'v1/returns', 'v1/returns/*', 'v1/files')) {

@@ -5,10 +5,13 @@ namespace App\Modules\Tracking;
 use App\Models\Awb;
 use App\Models\Customer;
 use App\Models\IntegrationAccount;
-use App\Models\RtoRecord;
+use App\Models\NdrCase;
 use App\Models\ReturnRequest;
+use App\Models\RtoRecord;
 use App\Models\Shipment;
 use App\Models\TrackingEvent;
+use App\Modules\Connectors\Accounts;
+use App\Modules\Connectors\LoginFailed;
 use App\Modules\Connectors\Registry;
 use App\Modules\Connectors\Result;
 use App\Modules\Events\Outbox;
@@ -172,7 +175,7 @@ final class Tracker
 
     private static function rto(Shipment $s, TrackingEvent $e): void
     {
-        $r = RtoRecord::firstOrCreate(['shipment_id' => $s->id], ['ndr_case_id' => \App\Models\NdrCase::where('shipment_id', $s->id)->orderByDesc('created_at')->value('id'), 'reason' => $e->remarks ?? $e->provider_status, 'initiated_at' => $e->occurred_at]);
+        $r = RtoRecord::firstOrCreate(['shipment_id' => $s->id], ['ndr_case_id' => NdrCase::where('shipment_id', $s->id)->orderByDesc('created_at')->value('id'), 'reason' => $e->remarks ?? $e->provider_status, 'initiated_at' => $e->occurred_at]);
         NdrService::close($s, 'converted_to_rto');
         if ($r->wasRecentlyCreated) {
             if ($c = $s->order->customer_id) {
@@ -204,8 +207,8 @@ final class Tracker
             foreach ($rows->chunk(50) as $part) {
                 try {
                     $answers = Registry::courier($a)->trackMany($part->pluck('awb_number')->all());
-                } catch (\App\Modules\Connectors\LoginFailed $e) {
-                    \App\Modules\Connectors\Accounts::markError($a, $e->getMessage());
+                } catch (LoginFailed $e) {
+                    Accounts::markError($a, $e->getMessage());
                     break;
                 }
                 foreach ($part as $awb) {

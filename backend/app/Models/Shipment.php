@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One consignment with one courier service. */
 class Shipment extends TenantModel
 {
     protected $table = 'shipments';
+
+    protected $attributes = ['direction' => 'forward', 'status' => 'draft', 'cod_amount_minor' => 0, 'is_test' => false];
 
     protected $casts = [
         'cod_amount_minor' => 'integer',
@@ -22,108 +26,108 @@ class Shipment extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function order(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Order::class, 'order_id');
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
-    public function warehouse(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Warehouse::class, 'warehouse_id');
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
     }
 
-    public function courierService(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierService(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierService::class, 'courier_service_id');
+        return $this->belongsTo(CourierService::class, 'courier_service_id');
     }
 
-    public function rateQuote(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function rateQuote(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\RateQuote::class, 'rate_quote_id');
+        return $this->belongsTo(RateQuote::class, 'rate_quote_id');
     }
 
-    public function shipmentItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentItems(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentItem::class, 'shipment_id');
+        return $this->hasMany(ShipmentItem::class, 'shipment_id');
     }
 
-    public function packages(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function packages(): HasMany
     {
-        return $this->hasMany(\App\Models\Package::class, 'shipment_id');
+        return $this->hasMany(Package::class, 'shipment_id');
     }
 
-    public function bookingAttempts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function bookingAttempts(): HasMany
     {
-        return $this->hasMany(\App\Models\BookingAttempt::class, 'shipment_id');
+        return $this->hasMany(BookingAttempt::class, 'shipment_id');
     }
 
-    public function awbs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function awbs(): HasMany
     {
-        return $this->hasMany(\App\Models\Awb::class, 'shipment_id');
+        return $this->hasMany(Awb::class, 'shipment_id');
     }
 
-    public function documents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function documents(): HasMany
     {
-        return $this->hasMany(\App\Models\Document::class, 'shipment_id');
+        return $this->hasMany(Document::class, 'shipment_id');
     }
 
-    public function pickupShipments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function pickupShipments(): HasMany
     {
-        return $this->hasMany(\App\Models\PickupShipment::class, 'shipment_id');
+        return $this->hasMany(PickupShipment::class, 'shipment_id');
     }
 
-    public function manifestShipments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function manifestShipments(): HasMany
     {
-        return $this->hasMany(\App\Models\ManifestShipment::class, 'shipment_id');
+        return $this->hasMany(ManifestShipment::class, 'shipment_id');
     }
 
-    public function shipmentExceptions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentExceptions(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentException::class, 'shipment_id');
+        return $this->hasMany(ShipmentException::class, 'shipment_id');
     }
 
-    public function trackingEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function trackingEvents(): HasMany
     {
-        return $this->hasMany(\App\Models\TrackingEvent::class, 'shipment_id');
+        return $this->hasMany(TrackingEvent::class, 'shipment_id');
     }
 
-    public function ndrCases(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function ndrCases(): HasMany
     {
-        return $this->hasMany(\App\Models\NdrCase::class, 'shipment_id');
+        return $this->hasMany(NdrCase::class, 'shipment_id');
     }
 
-    public function rtoRecords(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rtoRecords(): HasMany
     {
-        return $this->hasMany(\App\Models\RtoRecord::class, 'shipment_id');
+        return $this->hasMany(RtoRecord::class, 'shipment_id');
     }
 
-    public function returnsByReverseShipment(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function returnsByReverseShipment(): HasMany
     {
-        return $this->hasMany(\App\Models\ReturnRequest::class, 'reverse_shipment_id');
+        return $this->hasMany(ReturnRequest::class, 'reverse_shipment_id');
     }
 
-    public function shipmentCharges(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentCharges(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentCharge::class, 'shipment_id');
+        return $this->hasMany(ShipmentCharge::class, 'shipment_id');
     }
 
-    public function courierInvoiceLines(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function courierInvoiceLines(): HasMany
     {
-        return $this->hasMany(\App\Models\CourierInvoiceLine::class, 'shipment_id');
+        return $this->hasMany(CourierInvoiceLine::class, 'shipment_id');
     }
 
-    public function weightDiscrepancies(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function weightDiscrepancies(): HasMany
     {
-        return $this->hasMany(\App\Models\WeightDiscrepancy::class, 'shipment_id');
+        return $this->hasMany(WeightDiscrepancy::class, 'shipment_id');
     }
 
-    public function codRemittanceLines(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function codRemittanceLines(): HasMany
     {
-        return $this->hasMany(\App\Models\CodRemittanceLine::class, 'shipment_id');
+        return $this->hasMany(CodRemittanceLine::class, 'shipment_id');
     }
 
-    public function notifications(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function notifications(): HasMany
     {
-        return $this->hasMany(\App\Models\Notification::class, 'shipment_id');
+        return $this->hasMany(Notification::class, 'shipment_id');
     }
 }

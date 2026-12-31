@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** CSV and report files. */
 class ReportExport extends TenantModel
 {
     protected $table = 'report_exports';
+
+    protected $attributes = ['status' => 'queued'];
 
     protected $casts = [
         'filters' => 'array',
@@ -16,8 +19,8 @@ class ReportExport extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function requestedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function requestedBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'requested_by');
+        return $this->belongsTo(User::class, 'requested_by');
     }
 }

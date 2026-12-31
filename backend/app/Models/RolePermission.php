@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Permissions granted by a role. */
 class RolePermission extends TenantModel
@@ -14,13 +15,13 @@ class RolePermission extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function role(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function role(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Role::class, 'role_id');
+        return $this->belongsTo(Role::class, 'role_id');
     }
 
-    public function permission(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function permission(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Permission::class, 'permission_id');
+        return $this->belongsTo(Permission::class, 'permission_id');
     }
 }

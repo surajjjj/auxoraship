@@ -2,15 +2,19 @@
 
 namespace App\Models;
 
+use App\Support\GlobalModel;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A person who signs in. One person may belong to several companies. */
-class User extends \App\Support\GlobalModel implements AuthenticatableContract
+class User extends GlobalModel implements AuthenticatableContract
 {
     use Authenticatable;
 
     protected $table = 'users';
+
+    protected $attributes = ['mfa_required' => false, 'status' => 'active', 'is_platform_admin' => false];
 
     protected $hidden = ['password_hash'];
 
@@ -31,7 +35,7 @@ class User extends \App\Support\GlobalModel implements AuthenticatableContract
         return '';
     }
 
-    public function userMfaMethods(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function userMfaMethods(): HasMany
     {
         return $this->hasMany(UserMfaMethod::class);
     }

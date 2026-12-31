@@ -7,6 +7,7 @@ use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LedgerJournal;
 use App\Support\Actor;
+use App\Support\Tenancy;
 use Illuminate\Support\Facades\DB;
 
 /** Double-entry ledger. Journals are never changed; a mistake is undone by a reversal. Positive amounts are debits. */
@@ -51,7 +52,7 @@ final class Ledger
         }
 
         return DB::transaction(function () use ($key, $type, $lines, $sourceType, $sourceId, $currency, $memo, $reverses) {
-            DB::select('select pg_advisory_xact_lock(hashtextextended(?, 1))', [\App\Support\Tenancy::require().$key]);
+            DB::select('select pg_advisory_xact_lock(hashtextextended(?, 1))', [Tenancy::require().$key]);
             if ($old = LedgerJournal::where('posting_key', $key)->first()) {
                 return $old;
             }

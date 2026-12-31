@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 /** An expected failure, returned as RFC 9457 problem details. */
 final class Problem extends \RuntimeException
@@ -43,7 +44,7 @@ final class Problem extends \RuntimeException
     {
         return response()->json(array_filter([
             'type' => 'https://auxoraship.example/problems/'.$code,
-            'title' => \Symfony\Component\HttpFoundation\Response::$statusTexts[$status] ?? 'Error',
+            'title' => Response::$statusTexts[$status] ?? 'Error',
             'status' => $status,
             'code' => $code,
             'detail' => $detail,

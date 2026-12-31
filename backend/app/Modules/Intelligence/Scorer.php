@@ -13,6 +13,7 @@ use App\Modules\Orders\OrderService;
 use App\Modules\Rates\RateEngine;
 use App\Modules\Rates\Zone;
 use App\Support\Settings;
+use App\Support\Tenancy;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -98,7 +99,7 @@ final class Scorer
             if (strlen($p) < 3) {
                 break;
             }
-            $r = DB::table('shipments as s')->join('order_addresses as a', fn ($j) => $j->on('a.order_id', '=', 's.order_id')->where('a.type', 'shipping'))->where('s.tenant_id', \App\Support\Tenancy::require())->where('s.is_test', false)->where('s.direction', 'forward')->where('s.created_at', '>', now()->subDays(180))
+            $r = DB::table('shipments as s')->join('order_addresses as a', fn ($j) => $j->on('a.order_id', '=', 's.order_id')->where('a.type', 'shipping'))->where('s.tenant_id', Tenancy::require())->where('s.is_test', false)->where('s.direction', 'forward')->where('s.created_at', '>', now()->subDays(180))
                 ->where('a.postal_code', 'like', $p.'%')->whereIn('s.status', ['delivered', 'rto_initiated', 'rto_in_transit', 'rto_delivered'])->selectRaw("count(*) as n, count(*) filter (where s.status <> 'delivered') as back")->first();
             if ($r->n >= 10) {
                 return ['done' => (int) $r->n, 'rate' => round($r->back / $r->n, 3)];
@@ -123,7 +124,7 @@ final class Scorer
         }
         $cost = (int) ShipmentCharge::where('shipment_id', $s->id)->where('stage', 'booked')->sum('amount_minor');
         $g = max(1, (int) $s->chargeable_weight_g);
-        $avg = DB::table('shipments as s')->join('shipment_charges as c', fn ($j) => $j->on('c.shipment_id', '=', 's.id')->where('c.stage', 'booked'))->where('s.tenant_id', \App\Support\Tenancy::require())->where('s.courier_service_id', $s->courier_service_id)->where('s.payment_method', $s->payment_method)->where('s.id', '!=', $s->id)
+        $avg = DB::table('shipments as s')->join('shipment_charges as c', fn ($j) => $j->on('c.shipment_id', '=', 's.id')->where('c.stage', 'booked'))->where('s.tenant_id', Tenancy::require())->where('s.courier_service_id', $s->courier_service_id)->where('s.payment_method', $s->payment_method)->where('s.id', '!=', $s->id)
             ->where('s.is_test', false)->whereBetween('s.chargeable_weight_g', [(int) ($g * 0.8), (int) ($g * 1.2) + 1])->where('s.created_at', '>', now()->subDays(60))->selectRaw('count(distinct s.id) as n, sum(c.amount_minor) as t')->first();
         if ($cost > 0 && $avg->n >= 10) {
             $usual = $avg->t / $avg->n;

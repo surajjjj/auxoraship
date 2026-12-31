@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A rule and its current version. */
 class AutomationRule extends TenantModel
 {
     protected $table = 'automation_rules';
+
+    protected $attributes = ['priority' => 100, 'status' => 'draft', 'current_version' => 1];
 
     protected $casts = [
         'priority' => 'integer',
@@ -16,13 +19,13 @@ class AutomationRule extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function automationRuleVersions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function automationRuleVersions(): HasMany
     {
-        return $this->hasMany(\App\Models\AutomationRuleVersion::class, 'automation_rule_id');
+        return $this->hasMany(AutomationRuleVersion::class, 'automation_rule_id');
     }
 
-    public function aiActionsByAuthorisedByR(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function aiActionsByAuthorisedByR(): HasMany
     {
-        return $this->hasMany(\App\Models\AiAction::class, 'authorised_by_rule');
+        return $this->hasMany(AiAction::class, 'authorised_by_rule');
     }
 }

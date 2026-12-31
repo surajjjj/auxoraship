@@ -3,6 +3,7 @@
 namespace App\Modules\Notifications;
 
 use App\Models\Notification;
+use App\Support\Tenancy;
 use App\Support\TenantJob;
 use Illuminate\Support\Facades\Mail;
 
@@ -25,6 +26,6 @@ final class SendEmail extends TenantJob
 
     public function failed(\Throwable $e): void
     {
-        \App\Support\Tenancy::run($this->tenantId, fn () => Notification::where('id', $this->notificationId)->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)]));
+        Tenancy::run($this->tenantId, fn () => Notification::where('id', $this->notificationId)->update(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)]));
     }
 }

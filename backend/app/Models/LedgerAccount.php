@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Chart of accounts. */
 class LedgerAccount extends TenantModel
@@ -14,13 +16,13 @@ class LedgerAccount extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 
-    public function wallets(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function wallets(): HasMany
     {
-        return $this->hasMany(\App\Models\Wallet::class, 'ledger_account_id');
+        return $this->hasMany(Wallet::class, 'ledger_account_id');
     }
 }

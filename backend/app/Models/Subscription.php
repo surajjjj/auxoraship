@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** The plan a tenant is on. */
 class Subscription extends TenantModel
@@ -16,8 +17,8 @@ class Subscription extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function plan(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function plan(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Plan::class, 'plan_id');
+        return $this->belongsTo(Plan::class, 'plan_id');
     }
 }

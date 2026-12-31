@@ -3,6 +3,7 @@
 namespace App\Modules\Connectors;
 
 use App\Models\IntegrationAccount;
+use Carbon\CarbonImmutable;
 
 /**
  * One class per courier. The defaults answer "not available", so a courier never appears to do something it cannot.
@@ -207,7 +208,7 @@ abstract class CourierAdapter
     protected static function ist(?string $t): ?string
     {
         try {
-            return $t ? \Carbon\CarbonImmutable::parse($t, 'Asia/Kolkata')->utc()->toIso8601ZuluString() : null;
+            return $t ? CarbonImmutable::parse($t, 'Asia/Kolkata')->utc()->toIso8601ZuluString() : null;
         } catch (\Throwable) {
             return null;
         }

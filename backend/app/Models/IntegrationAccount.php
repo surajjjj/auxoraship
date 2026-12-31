@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A connected store, courier or ERP account. */
 class IntegrationAccount extends TenantModel
 {
     protected $table = 'integration_accounts';
+
+    protected $attributes = ['environment' => 'live', 'status' => 'pending', 'settings' => '{}'];
 
     protected $casts = [
         'last_success_at' => 'immutable_datetime',
@@ -16,98 +20,98 @@ class IntegrationAccount extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function connectorVersion(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function connectorVersion(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ConnectorVersion::class, 'connector_version_id');
+        return $this->belongsTo(ConnectorVersion::class, 'connector_version_id');
     }
 
-    public function customConnectorVersion(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function customConnectorVersion(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CustomConnectorVersion::class, 'custom_connector_version_id');
+        return $this->belongsTo(CustomConnectorVersion::class, 'custom_connector_version_id');
     }
 
-    public function integrationCredentials(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function integrationCredentials(): HasMany
     {
-        return $this->hasMany(\App\Models\IntegrationCredential::class, 'integration_account_id');
+        return $this->hasMany(IntegrationCredential::class, 'integration_account_id');
     }
 
-    public function syncCursors(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function syncCursors(): HasMany
     {
-        return $this->hasMany(\App\Models\SyncCursor::class, 'integration_account_id');
+        return $this->hasMany(SyncCursor::class, 'integration_account_id');
     }
 
-    public function syncRuns(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function syncRuns(): HasMany
     {
-        return $this->hasMany(\App\Models\SyncRun::class, 'integration_account_id');
+        return $this->hasMany(SyncRun::class, 'integration_account_id');
     }
 
-    public function providerRequests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function providerRequests(): HasMany
     {
-        return $this->hasMany(\App\Models\ProviderRequest::class, 'integration_account_id');
+        return $this->hasMany(ProviderRequest::class, 'integration_account_id');
     }
 
-    public function salesChannels(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function salesChannels(): HasMany
     {
-        return $this->hasMany(\App\Models\SalesChannel::class, 'integration_account_id');
+        return $this->hasMany(SalesChannel::class, 'integration_account_id');
     }
 
-    public function warehouseProviderLocations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function warehouseProviderLocations(): HasMany
     {
-        return $this->hasMany(\App\Models\WarehouseProviderLocation::class, 'integration_account_id');
+        return $this->hasMany(WarehouseProviderLocation::class, 'integration_account_id');
     }
 
-    public function courierServices(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function courierServices(): HasMany
     {
-        return $this->hasMany(\App\Models\CourierService::class, 'integration_account_id');
+        return $this->hasMany(CourierService::class, 'integration_account_id');
     }
 
-    public function rateCards(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rateCards(): HasMany
     {
-        return $this->hasMany(\App\Models\RateCard::class, 'integration_account_id');
+        return $this->hasMany(RateCard::class, 'integration_account_id');
     }
 
-    public function awbs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function awbs(): HasMany
     {
-        return $this->hasMany(\App\Models\Awb::class, 'integration_account_id');
+        return $this->hasMany(Awb::class, 'integration_account_id');
     }
 
-    public function pickups(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function pickups(): HasMany
     {
-        return $this->hasMany(\App\Models\Pickup::class, 'integration_account_id');
+        return $this->hasMany(Pickup::class, 'integration_account_id');
     }
 
-    public function manifests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function manifests(): HasMany
     {
-        return $this->hasMany(\App\Models\Manifest::class, 'integration_account_id');
+        return $this->hasMany(Manifest::class, 'integration_account_id');
     }
 
-    public function ledgerAccounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function ledgerAccounts(): HasMany
     {
-        return $this->hasMany(\App\Models\LedgerAccount::class, 'integration_account_id');
+        return $this->hasMany(LedgerAccount::class, 'integration_account_id');
     }
 
-    public function wallets(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function wallets(): HasMany
     {
-        return $this->hasMany(\App\Models\Wallet::class, 'integration_account_id');
+        return $this->hasMany(Wallet::class, 'integration_account_id');
     }
 
-    public function courierInvoices(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function courierInvoices(): HasMany
     {
-        return $this->hasMany(\App\Models\CourierInvoice::class, 'integration_account_id');
+        return $this->hasMany(CourierInvoice::class, 'integration_account_id');
     }
 
-    public function codRemittances(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function codRemittances(): HasMany
     {
-        return $this->hasMany(\App\Models\CodRemittance::class, 'integration_account_id');
+        return $this->hasMany(CodRemittance::class, 'integration_account_id');
     }
 
-    public function reconciliationRuns(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function reconciliationRuns(): HasMany
     {
-        return $this->hasMany(\App\Models\ReconciliationRun::class, 'integration_account_id');
+        return $this->hasMany(ReconciliationRun::class, 'integration_account_id');
     }
 
-    public function inboundEndpoints(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function inboundEndpoints(): HasMany
     {
-        return $this->hasMany(\App\Models\InboundEndpoint::class, 'integration_account_id');
+        return $this->hasMany(InboundEndpoint::class, 'integration_account_id');
     }
 }

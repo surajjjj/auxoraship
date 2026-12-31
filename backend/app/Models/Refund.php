@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Money owed back to a buyer. */
 class Refund extends TenantModel
 {
     protected $table = 'refunds';
+
+    protected $attributes = ['status' => 'pending'];
 
     protected $casts = [
         'amount_minor' => 'integer',
@@ -15,18 +18,18 @@ class Refund extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function order(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Order::class, 'order_id');
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
-    public function return(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function return(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ReturnRequest::class, 'return_id');
+        return $this->belongsTo(ReturnRequest::class, 'return_id');
     }
 
-    public function journal(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function journal(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\LedgerJournal::class, 'journal_id');
+        return $this->belongsTo(LedgerJournal::class, 'journal_id');
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Redacted log of calls to providers. */
 class ProviderRequest extends TenantModel
@@ -19,18 +21,18 @@ class ProviderRequest extends TenantModel
         'created_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 
-    public function bookingAttempts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function bookingAttempts(): HasMany
     {
-        return $this->hasMany(\App\Models\BookingAttempt::class, 'provider_request_id');
+        return $this->hasMany(BookingAttempt::class, 'provider_request_id');
     }
 
-    public function awbs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function awbs(): HasMany
     {
-        return $this->hasMany(\App\Models\Awb::class, 'provider_request_id');
+        return $this->hasMany(Awb::class, 'provider_request_id');
     }
 }

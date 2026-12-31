@@ -9,6 +9,8 @@ class Connector extends GlobalModel
 {
     protected $table = 'connectors';
 
+    protected $attributes = ['status' => 'planned'];
+
     protected $casts = [
         'created_at' => 'immutable_datetime',
         'updated_at' => 'immutable_datetime',

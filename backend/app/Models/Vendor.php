@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Suppliers. */
 class Vendor extends TenantModel
 {
     protected $table = 'vendors';
+
+    protected $attributes = ['is_active' => true];
 
     protected $casts = [
         'is_active' => 'boolean',
@@ -15,8 +18,8 @@ class Vendor extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function purchaseOrders(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function purchaseOrders(): HasMany
     {
-        return $this->hasMany(\App\Models\PurchaseOrder::class, 'vendor_id');
+        return $this->hasMany(PurchaseOrder::class, 'vendor_id');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Shipments in a pickup. */
 class PickupShipment extends TenantModel
@@ -14,13 +15,13 @@ class PickupShipment extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function pickup(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function pickup(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Pickup::class, 'pickup_id');
+        return $this->belongsTo(Pickup::class, 'pickup_id');
     }
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 }

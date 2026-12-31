@@ -4,6 +4,7 @@ namespace App\Modules\Orders;
 
 use App\Models\Order;
 use App\Models\Shipment;
+use App\Models\Warehouse;
 use App\Modules\Events\Outbox;
 use App\Modules\Inventory\Stock;
 use App\Modules\Shipments\ShipmentService;
@@ -106,7 +107,7 @@ final class OrderService
             }
             $moved = isset($d['warehouse_id']) && $d['warehouse_id'] !== $o->warehouse_id;
             if ($moved) {
-                \App\Models\Warehouse::where('is_active', true)->findOrFail($d['warehouse_id']);
+                Warehouse::where('is_active', true)->findOrFail($d['warehouse_id']);
                 Stock::release($o);
             }
             if (isset($d['shipping_address'])) {

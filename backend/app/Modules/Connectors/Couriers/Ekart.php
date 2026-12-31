@@ -6,6 +6,7 @@ use App\Modules\Connectors\CourierAdapter;
 use App\Modules\Connectors\LoginFailed;
 use App\Modules\Connectors\Result;
 use App\Support\Phone;
+use Carbon\CarbonImmutable;
 
 /**
  * Ekart Elite. Ekart's own documentation needs an account login, so this follows the public open-source client
@@ -175,7 +176,7 @@ final class Ekart extends CourierAdapter
         $t = $r->json('track', []);
         $all = $t['details'] ?? [];
         $all[] = $t;
-        $at = fn ($ms) => $ms ? \Carbon\CarbonImmutable::createFromTimestampMsUTC((int) $ms) : null;
+        $at = fn ($ms) => $ms ? CarbonImmutable::createFromTimestampMsUTC((int) $ms) : null;
 
         return Result::ok(['promised_on' => $at($r->json('edd'))?->setTimezone('Asia/Kolkata')->toDateString(), 'events' => array_values(array_filter(array_map(fn ($e) => [
             'status' => (string) ($e['status'] ?? ''), 'text' => (string) ($e['status'] ?? ''), 'code' => null, 'remarks' => $e['desc'] ?? null, 'location' => $e['location'] ?? null,
@@ -196,7 +197,7 @@ final class Ekart extends CourierAdapter
         $body = match ($action) {
             'return_to_origin' => ['action' => 'RTO', 'wbn' => $awb],
             'reattempt', 'reschedule', 'update_address', 'update_phone' => array_filter(['action' => 'Re-Attempt', 'wbn' => $awb, 'phone' => isset($data['phone']) ? Phone::local($data['phone']) : null, 'address' => $data['address'] ?? null, 'instructions' => $data['note'] ?? null,
-                'date' => \Carbon\CarbonImmutable::parse($data['date'] ?? 'tomorrow', 'Asia/Kolkata')->getTimestampMs()]),
+                'date' => CarbonImmutable::parse($data['date'] ?? 'tomorrow', 'Asia/Kolkata')->getTimestampMs()]),
             default => null,
         };
         $r = $this->call('ndr', 'POST', '/api/v2/package/ndr', ['json' => $body]);

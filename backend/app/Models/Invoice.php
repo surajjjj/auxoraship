@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** GST invoice to a buyer or from Auxoraship. */
 class Invoice extends TenantModel
 {
     protected $table = 'invoices';
+
+    protected $attributes = ['cgst_minor' => 0, 'sgst_minor' => 0, 'igst_minor' => 0, 'status' => 'draft'];
 
     protected $casts = [
         'issued_on' => 'immutable_date:Y-m-d',
@@ -20,18 +24,18 @@ class Invoice extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function order(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function order(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Order::class, 'order_id');
+        return $this->belongsTo(Order::class, 'order_id');
     }
 
-    public function document(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function document(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Document::class, 'document_id');
+        return $this->belongsTo(Document::class, 'document_id');
     }
 
-    public function invoiceLines(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function invoiceLines(): HasMany
     {
-        return $this->hasMany(\App\Models\InvoiceLine::class, 'invoice_id');
+        return $this->hasMany(InvoiceLine::class, 'invoice_id');
     }
 }

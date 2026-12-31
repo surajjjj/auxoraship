@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One billed charge. */
 class CourierInvoiceLine extends TenantModel
 {
     protected $table = 'courier_invoice_lines';
+
+    protected $attributes = ['tax_minor' => 0, 'match_status' => 'unmatched'];
 
     protected $casts = [
         'line_number' => 'integer',
@@ -19,23 +23,23 @@ class CourierInvoiceLine extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function courierInvoice(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierInvoice(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierInvoice::class, 'courier_invoice_id');
+        return $this->belongsTo(CourierInvoice::class, 'courier_invoice_id');
     }
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function shipmentCharges(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentCharges(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentCharge::class, 'courier_invoice_line_id');
+        return $this->hasMany(ShipmentCharge::class, 'courier_invoice_line_id');
     }
 
-    public function weightDiscrepancies(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function weightDiscrepancies(): HasMany
     {
-        return $this->hasMany(\App\Models\WeightDiscrepancy::class, 'courier_invoice_line_id');
+        return $this->hasMany(WeightDiscrepancy::class, 'courier_invoice_line_id');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Return to origin journey. */
 class RtoRecord extends TenantModel
@@ -17,13 +18,13 @@ class RtoRecord extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function ndrCase(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function ndrCase(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\NdrCase::class, 'ndr_case_id');
+        return $this->belongsTo(NdrCase::class, 'ndr_case_id');
     }
 }

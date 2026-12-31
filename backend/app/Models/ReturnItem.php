@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Items being returned, with reason. */
 class ReturnItem extends TenantModel
@@ -15,18 +17,18 @@ class ReturnItem extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function return(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function return(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ReturnRequest::class, 'return_id');
+        return $this->belongsTo(ReturnRequest::class, 'return_id');
     }
 
-    public function orderItem(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function orderItem(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\OrderItem::class, 'order_item_id');
+        return $this->belongsTo(OrderItem::class, 'order_item_id');
     }
 
-    public function returnInspections(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function returnInspections(): HasMany
     {
-        return $this->hasMany(\App\Models\ReturnInspection::class, 'return_item_id');
+        return $this->hasMany(ReturnInspection::class, 'return_item_id');
     }
 }

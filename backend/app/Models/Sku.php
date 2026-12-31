@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Sellable variant with weight and size. */
 class Sku extends TenantModel
 {
     protected $table = 'skus';
+
+    protected $attributes = ['is_active' => true];
 
     protected $casts = [
         'weight_g' => 'integer',
@@ -20,38 +24,38 @@ class Sku extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function product(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function product(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Product::class, 'product_id');
+        return $this->belongsTo(Product::class, 'product_id');
     }
 
-    public function channelListings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function channelListings(): HasMany
     {
-        return $this->hasMany(\App\Models\ChannelListing::class, 'sku_id');
+        return $this->hasMany(ChannelListing::class, 'sku_id');
     }
 
-    public function orderItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orderItems(): HasMany
     {
-        return $this->hasMany(\App\Models\OrderItem::class, 'sku_id');
+        return $this->hasMany(OrderItem::class, 'sku_id');
     }
 
-    public function inventoryLevels(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function inventoryLevels(): HasMany
     {
-        return $this->hasMany(\App\Models\InventoryLevel::class, 'sku_id');
+        return $this->hasMany(InventoryLevel::class, 'sku_id');
     }
 
-    public function inventoryMovements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function inventoryMovements(): HasMany
     {
-        return $this->hasMany(\App\Models\InventoryMovement::class, 'sku_id');
+        return $this->hasMany(InventoryMovement::class, 'sku_id');
     }
 
-    public function stockTransferItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function stockTransferItems(): HasMany
     {
-        return $this->hasMany(\App\Models\StockTransferItem::class, 'sku_id');
+        return $this->hasMany(StockTransferItem::class, 'sku_id');
     }
 
-    public function purchaseOrderItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function purchaseOrderItems(): HasMany
     {
-        return $this->hasMany(\App\Models\PurchaseOrderItem::class, 'sku_id');
+        return $this->hasMany(PurchaseOrderItem::class, 'sku_id');
     }
 }

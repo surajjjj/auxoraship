@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** SKUs on a purchase order. */
 class PurchaseOrderItem extends TenantModel
 {
     protected $table = 'purchase_order_items';
+
+    protected $attributes = ['received_quantity' => 0];
 
     protected $casts = [
         'quantity' => 'integer',
@@ -17,13 +20,13 @@ class PurchaseOrderItem extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function purchaseOrder(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function purchaseOrder(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\PurchaseOrder::class, 'purchase_order_id');
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id');
     }
 
-    public function sku(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function sku(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Sku::class, 'sku_id');
+        return $this->belongsTo(Sku::class, 'sku_id');
     }
 }

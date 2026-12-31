@@ -6,6 +6,7 @@ use App\Modules\Connectors\CourierAdapter;
 use App\Modules\Connectors\LoginFailed;
 use App\Modules\Connectors\Result;
 use App\Support\Phone;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
 /** Amazon Shipping API v2 for India. Built from Amazon's published shippingV2 model. Works for orders from outside Amazon too. */
@@ -103,7 +104,7 @@ final class AmazonShipping extends CourierAdapter
         $end = data_get($x, 'promise.deliveryWindow.end');
 
         return Result::ok(['quotes' => [['service_code' => 'STANDARD', 'status' => 'quoted', 'freight_minor' => self::minor($x['totalCharge']['value']), 'cod_minor' => 0, 'surcharge_minor' => 0, 'tax_minor' => 0,
-            'total_minor' => self::minor($x['totalCharge']['value']), 'eta_days' => $end ? (int) max(1, ceil(now()->diffInDays(\Carbon\CarbonImmutable::parse($end), false))) : null, 'ref' => $x['serviceName']]]]);
+            'total_minor' => self::minor($x['totalCharge']['value']), 'eta_days' => $end ? (int) max(1, ceil(now()->diffInDays(CarbonImmutable::parse($end), false))) : null, 'ref' => $x['serviceName']]]]);
     }
 
     public function book(array $s): Result
@@ -198,7 +199,7 @@ final class AmazonShipping extends CourierAdapter
             };
             $returning = $returning || $canonical === 'rto_initiated';
             $events[] = ['status' => $code, 'text' => trim(preg_replace('/(?<!^)([A-Z])/', ' $1', $code)), 'code' => $code, 'canonical' => $canonical, 'remarks' => null,
-                'location' => implode(', ', array_filter([data_get($e, 'location.city'), data_get($e, 'location.stateOrRegion')])) ?: null, 'at' => isset($e['eventTime']) ? \Carbon\CarbonImmutable::parse($e['eventTime'])->utc()->toIso8601ZuluString() : null];
+                'location' => implode(', ', array_filter([data_get($e, 'location.city'), data_get($e, 'location.stateOrRegion')])) ?: null, 'at' => isset($e['eventTime']) ? CarbonImmutable::parse($e['eventTime'])->utc()->toIso8601ZuluString() : null];
         }
 
         return Result::ok(['events' => $events, 'promised_on' => substr((string) $r->json('payload.promisedDeliveryDate'), 0, 10) ?: null], $r->requestId);
@@ -209,7 +210,7 @@ final class AmazonShipping extends CourierAdapter
         $body = match ($action) {
             'reattempt' => ['ndrAction' => 'REATTEMPT', 'ndrRequestData' => ['additionalAddressNotes' => mb_substr($data['note'] ?? 'Please try again', 0, 200)]],
             'update_address' => ['ndrAction' => 'REATTEMPT', 'ndrRequestData' => ['additionalAddressNotes' => mb_substr($data['address'] ?? '', 0, 200)]],
-            'reschedule' => ['ndrAction' => 'RESCHEDULE', 'ndrRequestData' => ['rescheduleDate' => \Carbon\CarbonImmutable::parse($data['date'], 'Asia/Kolkata')->utc()->toIso8601ZuluString()]],
+            'reschedule' => ['ndrAction' => 'RESCHEDULE', 'ndrRequestData' => ['rescheduleDate' => CarbonImmutable::parse($data['date'], 'Asia/Kolkata')->utc()->toIso8601ZuluString()]],
             'return_to_origin' => ['ndrAction' => 'RTO'],
             default => null,
         };

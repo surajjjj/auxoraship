@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Lines as the provider reports them. */
 class WalletTransaction extends TenantModel
@@ -18,13 +19,13 @@ class WalletTransaction extends TenantModel
         'created_at' => 'immutable_datetime',
     ];
 
-    public function wallet(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function wallet(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Wallet::class, 'wallet_id');
+        return $this->belongsTo(Wallet::class, 'wallet_id');
     }
 
-    public function journal(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function journal(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\LedgerJournal::class, 'journal_id');
+        return $this->belongsTo(LedgerJournal::class, 'journal_id');
     }
 }

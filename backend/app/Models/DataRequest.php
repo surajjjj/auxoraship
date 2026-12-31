@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Privacy access and erasure requests. */
 class DataRequest extends TenantModel
 {
     protected $table = 'data_requests';
+
+    protected $attributes = ['status' => 'open'];
 
     protected $casts = [
         'due_on' => 'immutable_date:Y-m-d',
@@ -16,8 +19,8 @@ class DataRequest extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function customer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function customer(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Customer::class, 'customer_id');
+        return $this->belongsTo(Customer::class, 'customer_id');
     }
 }

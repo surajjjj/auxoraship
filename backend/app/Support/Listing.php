@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -11,7 +13,7 @@ final class Listing
 {
     /**
      * @param  array<string, string>  $sorts  public name => column
-     * @param  callable(\Illuminate\Database\Eloquent\Model): array|null  $map
+     * @param  callable(Model): array|null  $map
      */
     public static function page(Request $r, Builder $q, ?callable $map = null, array $sorts = ['created_at' => 'created_at'], string $default = '-created_at'): JsonResponse
     {
@@ -53,10 +55,10 @@ final class Listing
     {
         $tz = Settings::timezone();
         if ($from = $r->query("{$prefix}_from")) {
-            $q->where($column, '>=', \Carbon\CarbonImmutable::parse($from, $tz)->utc());
+            $q->where($column, '>=', CarbonImmutable::parse($from, $tz)->utc());
         }
         if ($to = $r->query("{$prefix}_to")) {
-            $at = \Carbon\CarbonImmutable::parse($to, $tz);
+            $at = CarbonImmutable::parse($to, $tz);
             $q->where($column, '<=', (strlen($to) <= 10 ? $at->endOfDay() : $at)->utc());
         }
 

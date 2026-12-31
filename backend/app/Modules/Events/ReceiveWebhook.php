@@ -2,8 +2,6 @@
 
 namespace App\Modules\Events;
 
-use App\Models\InboundEndpoint;
-use App\Models\InboundEvent;
 use App\Models\IntegrationAccount;
 use App\Modules\Connectors\Registry;
 use App\Modules\Connectors\Vault;
@@ -12,6 +10,7 @@ use App\Support\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /** Saves the message first and answers at once. The work happens in a queue. */
 final class ReceiveWebhook
@@ -42,7 +41,7 @@ final class ReceiveWebhook
             // Unsigned messages are kept as evidence, but only a few each hour, and never processed.
             if ($valid || RateLimiter::attempt('hook-bad:'.$row->endpoint_id, 20, fn () => true, 3600)) {
                 $key = ($valid ? '' : 'bad:').($provider['event_id'] ?? null ?: hash('sha256', $body));
-                $id = (string) \Illuminate\Support\Str::uuid7();
+                $id = (string) Str::uuid7();
                 $new = DB::table('inbound_events')->insertOrIgnore(['id' => $id, 'tenant_id' => $row->tenant_id, 'inbound_endpoint_id' => $row->endpoint_id, 'provider_event_id' => $provider['event_id'] ?? null, 'dedupe_key' => $key,
                     'topic' => $provider['topic'] ?? 'tracking', 'headers_redacted' => json_encode($safe), 'body' => '\\x'.bin2hex($body), 'signature_valid' => $valid, 'status' => $valid ? 'received' : 'ignored', 'last_error' => $valid ? null : 'The signature is wrong.']);
                 if ($new && $valid) {

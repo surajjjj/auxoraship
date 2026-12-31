@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Zone, rack and bin. */
 class Location extends TenantModel
 {
     protected $table = 'locations';
+
+    protected $attributes = ['is_pickable' => true];
 
     protected $casts = [
         'is_pickable' => 'boolean',
@@ -15,28 +19,28 @@ class Location extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function warehouse(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Warehouse::class, 'warehouse_id');
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
     }
 
-    public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function parent(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Location::class, 'parent_id');
+        return $this->belongsTo(Location::class, 'parent_id');
     }
 
-    public function locationsByParent(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function locationsByParent(): HasMany
     {
-        return $this->hasMany(\App\Models\Location::class, 'parent_id');
+        return $this->hasMany(Location::class, 'parent_id');
     }
 
-    public function inventoryLevels(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function inventoryLevels(): HasMany
     {
-        return $this->hasMany(\App\Models\InventoryLevel::class, 'location_id');
+        return $this->hasMany(InventoryLevel::class, 'location_id');
     }
 
-    public function inventoryMovements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function inventoryMovements(): HasMany
     {
-        return $this->hasMany(\App\Models\InventoryMovement::class, 'location_id');
+        return $this->hasMany(InventoryMovement::class, 'location_id');
     }
 }

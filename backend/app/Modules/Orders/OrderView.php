@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders;
 
+use App\Models\AiPrediction;
 use App\Models\Order;
 use App\Models\OrderAddress;
 use App\Models\SalesChannel;
@@ -38,7 +39,7 @@ final class OrderView
             'customer' => $o->customer ? $o->customer->only('id', 'name', 'email', 'order_count', 'rto_count', 'is_blocked') : null,
             'history' => $o->orderEvents()->orderBy('created_at')->get()->map(fn ($e) => $e->only('event_type', 'from_status', 'to_status', 'source', 'data', 'created_at')),
             'sync' => $o->orderSyncEvents()->orderByDesc('created_at')->limit(20)->get()->map(fn ($e) => $e->only('direction', 'operation', 'status', 'error', 'created_at')),
-            'risk' => \App\Models\AiPrediction::where('subject_id', $o->id)->orderByDesc('created_at')->limit(6)->get()->unique('type')->map(fn ($p) => $p->only('id', 'type', 'score', 'label', 'reasons', 'model_version', 'created_at'))->values()];
+            'risk' => AiPrediction::where('subject_id', $o->id)->orderByDesc('created_at')->limit(6)->get()->unique('type')->map(fn ($p) => $p->only('id', 'type', 'score', 'label', 'reasons', 'model_version', 'created_at'))->values()];
     }
 
     /** What goes into events: no name, phone or address. */

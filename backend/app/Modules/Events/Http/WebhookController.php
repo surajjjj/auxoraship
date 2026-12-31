@@ -14,7 +14,10 @@ use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\Problem;
 use App\Support\SafeUrl;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 final class WebhookController
 {
@@ -100,16 +103,16 @@ final class WebhookController
     public function test(string $id)
     {
         $s = WebhookSubscription::where('status', '!=', 'disabled')->findOrFail($id);
-        $id = (string) \Illuminate\Support\Str::uuid7();
+        $id = (string) Str::uuid7();
         $ts = (string) now()->getTimestamp();
         $body = json_encode(['id' => $id, 'type' => 'webhook.test', 'version' => 1, 'occurred_at' => now()->toIso8601ZuluString(), 'data' => ['message' => 'This is a test from Auxoraship.']]);
         SafeUrl::check($s->url);
         try {
-            $x = \Illuminate\Support\Facades\Http::withOptions(['allow_redirects' => false, 'curl' => SafeUrl::curlOptions($s->url)])->connectTimeout(5)->timeout(10)
+            $x = Http::withOptions(['allow_redirects' => false, 'curl' => SafeUrl::curlOptions($s->url)])->connectTimeout(5)->timeout(10)
                 ->withHeaders(['webhook-id' => $id, 'webhook-timestamp' => $ts, 'webhook-signature' => DeliverWebhook::signatures($s, "$id.$ts.$body")])->withBody($body, 'application/json')->post($s->url);
 
             return response()->json(['succeeded' => $x->successful(), 'checks' => [['name' => 'Answer', 'passed' => $x->successful(), 'message' => 'The address answered with HTTP '.$x->status().'.']]]);
-        } catch (\Illuminate\Http\Client\ConnectionException) {
+        } catch (ConnectionException) {
             return response()->json(['succeeded' => false, 'checks' => [['name' => 'Answer', 'passed' => false, 'message' => 'The address did not answer.']]]);
         }
     }

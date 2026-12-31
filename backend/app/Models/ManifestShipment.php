@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Shipments on a manifest. */
 class ManifestShipment extends TenantModel
@@ -15,13 +16,13 @@ class ManifestShipment extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function manifest(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function manifest(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Manifest::class, 'manifest_id');
+        return $this->belongsTo(Manifest::class, 'manifest_id');
     }
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 }

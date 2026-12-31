@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\DataRequest;
 use App\Models\InboundEvent;
 use App\Models\IntegrationAccount;
+use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderAddress;
 use App\Models\OutboxEvent;
@@ -26,6 +27,7 @@ use App\Modules\Events\PublishEvents;
 use App\Modules\Finance\RunReconciliation;
 use App\Modules\Orders\PullOrders;
 use App\Modules\Shipments\BookingService;
+use App\Modules\Shipments\BookShipment;
 use App\Modules\Shipments\ShipmentService;
 use App\Modules\Shipments\ShipmentView;
 use App\Modules\Tracking\Tracker;
@@ -61,7 +63,7 @@ final class Housekeeping
             if ($a->provider_reference === 'sending') {
                 BookingService::finish($a, Result::unknown('The booking was interrupted before the answer was saved.'));
             } else {
-                \App\Modules\Shipments\BookShipment::dispatch($a->id);
+                BookShipment::dispatch($a->id);
             }
         }
     }
@@ -120,7 +122,7 @@ final class Housekeeping
         }
         DB::transaction(function () use ($c, $d) {
             OrderAddress::whereIn('order_id', Order::where('customer_id', $c->id)->select('id'))->update(['name' => 'Erased', 'phone_e164' => null, 'line1' => 'Erased', 'line2' => null, 'landmark' => null, 'latitude' => null, 'longitude' => null]);
-            \App\Models\Notification::where('customer_id', $c->id)->update(['recipient' => null, 'body' => null, 'title' => null]);
+            Notification::where('customer_id', $c->id)->update(['recipient' => null, 'body' => null, 'title' => null]);
             $c->update(['name' => null, 'phone_e164' => null, 'email' => null, 'phone_hash' => null, 'anonymised_at' => now()]);
             $d->update(['status' => 'completed', 'completed_at' => now()]);
         });

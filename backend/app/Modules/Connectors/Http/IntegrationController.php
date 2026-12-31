@@ -6,10 +6,12 @@ use App\Models\Connector;
 use App\Models\ConnectorVersion;
 use App\Models\CustomConnector;
 use App\Models\CustomConnectorVersion;
+use App\Models\InboundEndpoint;
 use App\Models\InboundEvent;
 use App\Models\IntegrationAccount;
 use App\Models\ProviderRequest;
 use App\Models\SyncRun;
+use App\Models\Warehouse;
 use App\Modules\Connectors\Accounts;
 use App\Modules\Connectors\Catalogue;
 use App\Modules\Connectors\Custom\Definition;
@@ -20,6 +22,8 @@ use App\Support\Actor;
 use App\Support\Audit;
 use App\Support\Listing;
 use App\Support\Problem;
+use App\Support\SafeUrl;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -65,7 +69,7 @@ final class IntegrationController
     {
         $d = $r->validate(['connector_code' => 'required_without:custom_connector_id|string|max:60', 'custom_connector_id' => 'nullable|uuid', 'label' => 'required|string|max:120', 'environment' => 'required|in:sandbox,live', 'credentials' => 'nullable|array', 'settings' => 'nullable|array', 'import_from' => 'nullable|date|before:tomorrow', 'default_warehouse_id' => 'nullable|uuid']);
         if (! empty($d['default_warehouse_id'])) {
-            \App\Models\Warehouse::findOrFail($d['default_warehouse_id']);
+            Warehouse::findOrFail($d['default_warehouse_id']);
         }
 
         return response()->json(Accounts::present(Accounts::create($d), true), 201);
@@ -91,7 +95,7 @@ final class IntegrationController
         if ($a->kind !== 'channel') {
             throw Problem::conflict('nothing_to_sync', 'Only stores have orders to read. Courier tracking is checked every few minutes.');
         }
-        PullOrders::dispatch($a->id, isset($d['since']) ? 'backfill' : 'manual', isset($d['since']) ? \Carbon\CarbonImmutable::parse($d['since'])->utc()->toIso8601ZuluString() : null);
+        PullOrders::dispatch($a->id, isset($d['since']) ? 'backfill' : 'manual', isset($d['since']) ? CarbonImmutable::parse($d['since'])->utc()->toIso8601ZuluString() : null);
 
         return response()->json(['id' => $a->id, 'status' => 'queued', 'total' => 0, 'succeeded' => 0, 'failed' => 0, 'results' => []], 202);
     }
@@ -141,7 +145,7 @@ final class IntegrationController
 
     public function inbound(Request $r, string $id)
     {
-        $q = InboundEvent::whereIn('inbound_endpoint_id', \App\Models\InboundEndpoint::where('integration_account_id', $id)->select('id'));
+        $q = InboundEvent::whereIn('inbound_endpoint_id', InboundEndpoint::where('integration_account_id', $id)->select('id'));
 
         return Listing::page($r, $q, fn ($x) => $x->only('id', 'topic', 'signature_valid', 'status', 'last_error', 'created_at'));
     }
@@ -177,7 +181,7 @@ final class IntegrationController
     public function customVersion(Request $r, string $id)
     {
         $d = $r->validate(['base_url' => 'required|string|max:300', 'auth_type' => 'required|in:none,api_key,basic,bearer,oauth2', 'operations' => 'required|array|max:20', 'apply' => 'boolean']);
-        \App\Support\SafeUrl::check($d['base_url'], 'base_url');
+        SafeUrl::check($d['base_url'], 'base_url');
         $def = Definition::from($r->all());
         $c = CustomConnector::findOrFail($id);
         DB::transaction(function () use ($c, $d, $def) {

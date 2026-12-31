@@ -2,12 +2,17 @@
 
 namespace App\Models;
 
+use App\Support\PgArray;
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** The normalised order. */
 class Order extends TenantModel
 {
     protected $table = 'orders';
+
+    protected $attributes = ['status' => 'new', 'fulfillment_status' => 'unfulfilled', 'payment_status' => 'pending', 'discount_minor' => 0, 'shipping_minor' => 0, 'tax_minor' => 0, 'cod_amount_minor' => 0, 'tags' => '{}'];
 
     protected $casts = [
         'subtotal_minor' => 'integer',
@@ -19,78 +24,78 @@ class Order extends TenantModel
         'placed_at' => 'immutable_datetime',
         'source_updated_at' => 'immutable_datetime',
         'cancelled_at' => 'immutable_datetime',
-        'tags' => \App\Support\PgArray::class,
+        'tags' => PgArray::class,
         'created_at' => 'immutable_datetime',
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function salesChannel(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function salesChannel(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\SalesChannel::class, 'sales_channel_id');
+        return $this->belongsTo(SalesChannel::class, 'sales_channel_id');
     }
 
-    public function customer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function customer(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Customer::class, 'customer_id');
+        return $this->belongsTo(Customer::class, 'customer_id');
     }
 
-    public function warehouse(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Warehouse::class, 'warehouse_id');
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
     }
 
-    public function orderAddresses(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orderAddresses(): HasMany
     {
-        return $this->hasMany(\App\Models\OrderAddress::class, 'order_id');
+        return $this->hasMany(OrderAddress::class, 'order_id');
     }
 
-    public function orderItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orderItems(): HasMany
     {
-        return $this->hasMany(\App\Models\OrderItem::class, 'order_id');
+        return $this->hasMany(OrderItem::class, 'order_id');
     }
 
-    public function orderCharges(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orderCharges(): HasMany
     {
-        return $this->hasMany(\App\Models\OrderCharge::class, 'order_id');
+        return $this->hasMany(OrderCharge::class, 'order_id');
     }
 
-    public function orderEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orderEvents(): HasMany
     {
-        return $this->hasMany(\App\Models\OrderEvent::class, 'order_id');
+        return $this->hasMany(OrderEvent::class, 'order_id');
     }
 
-    public function orderSyncEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function orderSyncEvents(): HasMany
     {
-        return $this->hasMany(\App\Models\OrderSyncEvent::class, 'order_id');
+        return $this->hasMany(OrderSyncEvent::class, 'order_id');
     }
 
-    public function rateRequests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rateRequests(): HasMany
     {
-        return $this->hasMany(\App\Models\RateRequest::class, 'order_id');
+        return $this->hasMany(RateRequest::class, 'order_id');
     }
 
-    public function shipments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipments(): HasMany
     {
-        return $this->hasMany(\App\Models\Shipment::class, 'order_id');
+        return $this->hasMany(Shipment::class, 'order_id');
     }
 
-    public function returns(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function returns(): HasMany
     {
-        return $this->hasMany(\App\Models\ReturnRequest::class, 'order_id');
+        return $this->hasMany(ReturnRequest::class, 'order_id');
     }
 
-    public function returnsByExchangeOrder(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function returnsByExchangeOrder(): HasMany
     {
-        return $this->hasMany(\App\Models\ReturnRequest::class, 'exchange_order_id');
+        return $this->hasMany(ReturnRequest::class, 'exchange_order_id');
     }
 
-    public function invoices(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function invoices(): HasMany
     {
-        return $this->hasMany(\App\Models\Invoice::class, 'order_id');
+        return $this->hasMany(Invoice::class, 'order_id');
     }
 
-    public function refunds(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function refunds(): HasMany
     {
-        return $this->hasMany(\App\Models\Refund::class, 'order_id');
+        return $this->hasMany(Refund::class, 'order_id');
     }
 }

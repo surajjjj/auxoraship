@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant;
 use App\Modules\Platform\Access;
 use App\Support\Actor;
 use App\Support\Problem;
@@ -21,7 +22,7 @@ final class PanelAuth
         }
         $tenant = $request->session()->get('tenant_id') ?? throw new Problem(409, 'choose_company', 'Choose a company first.');
         Tenancy::set($tenant);
-        if (in_array(\App\Models\Tenant::whereKey($tenant)->value('status'), ['suspended', 'closed'], true)) {
+        if (in_array(Tenant::whereKey($tenant)->value('status'), ['suspended', 'closed'], true)) {
             throw new Problem(403, 'company_suspended', 'This company account is switched off. Contact Auxoraship support.');
         }
         $access = Access::forUser($user->id) ?? throw new Problem(403, 'no_membership', 'You no longer have access to this company.');

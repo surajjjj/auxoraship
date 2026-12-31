@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A physical box. */
 class Package extends TenantModel
@@ -21,28 +23,28 @@ class Package extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function packedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function packedBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'packed_by');
+        return $this->belongsTo(User::class, 'packed_by');
     }
 
-    public function scanEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function scanEvents(): HasMany
     {
-        return $this->hasMany(\App\Models\ScanEvent::class, 'package_id');
+        return $this->hasMany(ScanEvent::class, 'package_id');
     }
 
-    public function shipmentItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentItems(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentItem::class, 'package_id');
+        return $this->hasMany(ShipmentItem::class, 'package_id');
     }
 
-    public function awbs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function awbs(): HasMany
     {
-        return $this->hasMany(\App\Models\Awb::class, 'package_id');
+        return $this->hasMany(Awb::class, 'package_id');
     }
 }

@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A bookable service on one connected account. */
 class CourierService extends TenantModel
 {
     protected $table = 'courier_services';
+
+    protected $attributes = ['supports_cod' => false, 'supports_reverse' => false, 'supports_multi_package' => false, 'volumetric_divisor' => 5000, 'is_enabled' => true];
 
     protected $casts = [
         'supports_cod' => 'boolean',
@@ -20,38 +24,38 @@ class CourierService extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 
-    public function courier(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courier(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Courier::class, 'courier_id');
+        return $this->belongsTo(Courier::class, 'courier_id');
     }
 
-    public function serviceabilityCache(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function serviceabilityCache(): HasMany
     {
-        return $this->hasMany(\App\Models\ServiceabilityCache::class, 'courier_service_id');
+        return $this->hasMany(ServiceabilityCache::class, 'courier_service_id');
     }
 
-    public function rateCards(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rateCards(): HasMany
     {
-        return $this->hasMany(\App\Models\RateCard::class, 'courier_service_id');
+        return $this->hasMany(RateCard::class, 'courier_service_id');
     }
 
-    public function rateQuotes(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rateQuotes(): HasMany
     {
-        return $this->hasMany(\App\Models\RateQuote::class, 'courier_service_id');
+        return $this->hasMany(RateQuote::class, 'courier_service_id');
     }
 
-    public function courierPerformanceDaily(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function courierPerformanceDaily(): HasMany
     {
-        return $this->hasMany(\App\Models\CourierPerformanceDaily::class, 'courier_service_id');
+        return $this->hasMany(CourierPerformanceDaily::class, 'courier_service_id');
     }
 
-    public function shipments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipments(): HasMany
     {
-        return $this->hasMany(\App\Models\Shipment::class, 'courier_service_id');
+        return $this->hasMany(Shipment::class, 'courier_service_id');
     }
 }

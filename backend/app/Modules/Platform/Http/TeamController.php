@@ -12,14 +12,17 @@ use App\Models\Membership;
 use App\Models\MembershipInvite;
 use App\Models\MembershipRole;
 use App\Models\NotificationTemplate;
+use App\Models\Order;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\SavedView;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Modules\Notifications\Notifier;
 use App\Modules\Notifications\Templates;
+use App\Modules\Orders\OrderView;
 use App\Modules\Platform\Access;
 use App\Modules\Platform\Housekeeping;
 use App\Support\Actor;
@@ -95,7 +98,7 @@ final class TeamController
         $sent = false;
         if (Notifier::emailConnected()) {
             try {
-                $company = \App\Models\Tenant::find(Tenancy::require())->name;
+                $company = Tenant::find(Tenancy::require())->name;
                 Mail::raw("You are invited to work with $company on Auxoraship.\n\nOpen this link to join: $link\n\nThe link works for 7 days.", fn ($m) => $m->to($email)->subject("Join $company on Auxoraship"));
                 $sent = true;
             } catch (\Throwable $e) {
@@ -300,7 +303,7 @@ final class TeamController
         $c = Customer::findOrFail($x->customer_id);
         Audit::log('data_request.exported', $x);
 
-        return response()->json(['name' => $c->name, 'phone' => $c->phone_e164, 'email' => $c->email, 'orders' => \App\Models\Order::where('customer_id', $c->id)->with('orderAddresses', 'orderItems')->get()->map(fn ($o) => ['order_number' => $o->order_number, 'placed_at' => $o->placed_at, 'total_minor' => $o->total_minor, 'addresses' => $o->orderAddresses->map(fn ($a) => \App\Modules\Orders\OrderView::address($a)), 'items' => $o->orderItems->map(fn ($i) => $i->only('name', 'quantity'))])], 200, ['Content-Disposition' => 'attachment; filename="buyer-data.json"']);
+        return response()->json(['name' => $c->name, 'phone' => $c->phone_e164, 'email' => $c->email, 'orders' => Order::where('customer_id', $c->id)->with('orderAddresses', 'orderItems')->get()->map(fn ($o) => ['order_number' => $o->order_number, 'placed_at' => $o->placed_at, 'total_minor' => $o->total_minor, 'addresses' => $o->orderAddresses->map(fn ($a) => OrderView::address($a)), 'items' => $o->orderItems->map(fn ($i) => $i->only('name', 'quantity'))])], 200, ['Content-Disposition' => 'attachment; filename="buyer-data.json"']);
     }
 
     // ---- Saved views and message templates

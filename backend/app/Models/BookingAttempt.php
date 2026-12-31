@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Each call that tried to book. */
 class BookingAttempt extends TenantModel
@@ -16,13 +17,13 @@ class BookingAttempt extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function providerRequest(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function providerRequest(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ProviderRequest::class, 'provider_request_id');
+        return $this->belongsTo(ProviderRequest::class, 'provider_request_id');
     }
 }

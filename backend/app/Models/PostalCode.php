@@ -9,6 +9,8 @@ class PostalCode extends GlobalModel
 {
     protected $table = 'postal_codes';
 
+    protected $attributes = ['is_metro' => false, 'is_remote' => false];
+
     protected $casts = [
         'is_metro' => 'boolean',
         'is_remote' => 'boolean',

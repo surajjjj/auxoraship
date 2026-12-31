@@ -9,6 +9,8 @@ class Plan extends GlobalModel
 {
     protected $table = 'plans';
 
+    protected $attributes = ['monthly_price_minor' => 0, 'currency' => 'INR', 'limits' => '{}', 'is_active' => true];
+
     protected $casts = [
         'monthly_price_minor' => 'integer',
         'limits' => 'array',

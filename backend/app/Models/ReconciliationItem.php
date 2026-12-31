@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Each mismatch found. */
 class ReconciliationItem extends TenantModel
 {
     protected $table = 'reconciliation_items';
+
+    protected $attributes = ['status' => 'open'];
 
     protected $casts = [
         'expected_minor' => 'integer',
@@ -16,8 +19,8 @@ class ReconciliationItem extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function reconciliationRun(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function reconciliationRun(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\ReconciliationRun::class, 'reconciliation_run_id');
+        return $this->belongsTo(ReconciliationRun::class, 'reconciliation_run_id');
     }
 }

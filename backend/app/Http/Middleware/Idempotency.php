@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\IdempotencyKey;
 use App\Support\Actor;
 use App\Support\Problem;
+use App\Support\Tenancy;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ final class Idempotency
 
         IdempotencyKey::where('key', $scoped)->where('api_client_id', $client)->where('expires_at', '<', now())->delete();
         $new = DB::table('idempotency_keys')->insertOrIgnore([
-            'tenant_id' => \App\Support\Tenancy::require(), 'api_client_id' => $client, 'key' => $scoped, 'method' => 'POST',
+            'tenant_id' => Tenancy::require(), 'api_client_id' => $client, 'key' => $scoped, 'method' => 'POST',
             'path' => $request->path(), 'request_hash' => '\\x'.bin2hex($hash), 'expires_at' => now()->addDay(),
         ]);
         $row = IdempotencyKey::where('key', $scoped)->where('api_client_id', $client)->firstOrFail();

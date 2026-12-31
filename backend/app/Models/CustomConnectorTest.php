@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Connection and sample payload test runs. */
 class CustomConnectorTest extends TenantModel
@@ -17,8 +18,8 @@ class CustomConnectorTest extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function customConnectorVersion(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function customConnectorVersion(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CustomConnectorVersion::class, 'custom_connector_version_id');
+        return $this->belongsTo(CustomConnectorVersion::class, 'custom_connector_version_id');
     }
 }

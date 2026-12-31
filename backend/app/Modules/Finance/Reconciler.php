@@ -5,6 +5,7 @@ namespace App\Modules\Finance;
 use App\Models\CodRemittanceLine;
 use App\Models\CourierInvoice;
 use App\Models\CourierInvoiceLine;
+use App\Models\CourierService;
 use App\Models\IntegrationAccount;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
@@ -24,7 +25,7 @@ final class Reconciler
         $to = CarbonImmutable::parse($run->period_end->toDateString(), 'Asia/Kolkata')->endOfDay()->utc();
         $ok = 0;
         $items = [];
-        $mine = fn ($q) => $q->where('is_test', false)->when($run->integration_account_id, fn ($x) => $x->whereIn('courier_service_id', \App\Models\CourierService::where('integration_account_id', $run->integration_account_id)->select('id')));
+        $mine = fn ($q) => $q->where('is_test', false)->when($run->integration_account_id, fn ($x) => $x->whereIn('courier_service_id', CourierService::where('integration_account_id', $run->integration_account_id)->select('id')));
         try {
             switch ($run->type) {
                 case 'cod':

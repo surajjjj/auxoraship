@@ -3,11 +3,15 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** One event for one subscription. */
 class WebhookDelivery extends TenantModel
 {
     protected $table = 'webhook_deliveries';
+
+    protected $attributes = ['status' => 'pending', 'attempts' => 0];
 
     protected $casts = [
         'attempts' => 'integer',
@@ -17,28 +21,28 @@ class WebhookDelivery extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function webhookSubscription(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function webhookSubscription(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\WebhookSubscription::class, 'webhook_subscription_id');
+        return $this->belongsTo(WebhookSubscription::class, 'webhook_subscription_id');
     }
 
-    public function outboxEvent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function outboxEvent(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\OutboxEvent::class, 'outbox_event_id');
+        return $this->belongsTo(OutboxEvent::class, 'outbox_event_id');
     }
 
-    public function replayOf(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function replayOf(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\WebhookDelivery::class, 'replay_of_id');
+        return $this->belongsTo(WebhookDelivery::class, 'replay_of_id');
     }
 
-    public function webhookDeliveriesByReplayOf(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function webhookDeliveriesByReplayOf(): HasMany
     {
-        return $this->hasMany(\App\Models\WebhookDelivery::class, 'replay_of_id');
+        return $this->hasMany(WebhookDelivery::class, 'replay_of_id');
     }
 
-    public function webhookAttempts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function webhookAttempts(): HasMany
     {
-        return $this->hasMany(\App\Models\WebhookAttempt::class, 'webhook_delivery_id');
+        return $this->hasMany(WebhookAttempt::class, 'webhook_delivery_id');
     }
 }

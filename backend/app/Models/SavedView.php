@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Saved filters and column layouts. */
 class SavedView extends TenantModel
 {
     protected $table = 'saved_views';
+
+    protected $attributes = ['is_shared' => false];
 
     protected $casts = [
         'definition' => 'array',
@@ -16,8 +19,8 @@ class SavedView extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

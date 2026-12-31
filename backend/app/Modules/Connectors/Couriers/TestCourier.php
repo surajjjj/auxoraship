@@ -2,6 +2,7 @@
 
 namespace App\Modules\Connectors\Couriers;
 
+use App\Models\ProviderRequest;
 use App\Modules\Connectors\CourierAdapter;
 use App\Modules\Connectors\Result;
 
@@ -33,7 +34,7 @@ final class TestCourier extends CourierAdapter
 
     private function note(string $op, array $request, array $response): string
     {
-        return \App\Models\ProviderRequest::create(['integration_account_id' => $this->account->id, 'operation' => $op, 'method' => 'TEST', 'url' => 'test://no-courier-was-contacted',
+        return ProviderRequest::create(['integration_account_id' => $this->account->id, 'operation' => $op, 'method' => 'TEST', 'url' => 'test://no-courier-was-contacted',
             'request_redacted' => $request, 'response_status' => 200, 'response_redacted' => $response, 'duration_ms' => 0])->id;
     }
 

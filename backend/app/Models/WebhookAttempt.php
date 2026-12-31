@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Each HTTP try, with its answer. */
 class WebhookAttempt extends TenantModel
@@ -18,8 +19,8 @@ class WebhookAttempt extends TenantModel
         'created_at' => 'immutable_datetime',
     ];
 
-    public function webhookDelivery(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function webhookDelivery(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\WebhookDelivery::class, 'webhook_delivery_id');
+        return $this->belongsTo(WebhookDelivery::class, 'webhook_delivery_id');
     }
 }

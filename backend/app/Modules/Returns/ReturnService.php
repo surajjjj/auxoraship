@@ -11,6 +11,7 @@ use App\Models\ReturnRequest;
 use App\Models\RtoRecord;
 use App\Models\SalesChannel;
 use App\Models\Shipment;
+use App\Models\ShipmentItem;
 use App\Models\Sku;
 use App\Modules\Events\Outbox;
 use App\Modules\Finance\Ledger;
@@ -19,6 +20,7 @@ use App\Modules\Orders\OrderIngestor;
 use App\Modules\Orders\OrderView;
 use App\Modules\Shipments\BookingService;
 use App\Modules\Shipments\ShipmentService;
+use App\Modules\Shipments\ShipmentView;
 use App\Support\Audit;
 use App\Support\Problem;
 use App\Support\Sequence;
@@ -40,7 +42,7 @@ final class ReturnService
             $r = ReturnRequest::create(['order_id' => $o->id, 'number' => Sequence::number('RET'), 'type' => $d['type'], 'requested_by' => $by]);
             foreach ($d['items'] as $k => $i) {
                 $item = OrderItem::where('order_id', $o->id)->find($i['order_item_id']) ?? throw Problem::invalid("items.$k.order_item_id", 'This item is not part of the order.');
-                $delivered = (int) \App\Models\ShipmentItem::whereIn('shipment_id', $done)->where('order_item_id', $item->id)->sum('quantity');
+                $delivered = (int) ShipmentItem::whereIn('shipment_id', $done)->where('order_item_id', $item->id)->sum('quantity');
                 $asked = (int) ReturnItem::where('order_item_id', $item->id)->whereIn('return_id', ReturnRequest::where('order_id', $o->id)->where('status', '!=', 'rejected')->select('id'))->sum('quantity');
                 if ($i['quantity'] > $delivered - $asked) {
                     throw Problem::invalid("items.$k.quantity", 'Only '.max(0, $delivered - $asked).' delivered pieces can still be returned.');
@@ -239,7 +241,7 @@ final class ReturnService
             'items' => $r->returnItems->map(fn ($i) => $i->only('id', 'order_item_id', 'quantity', 'reason_code', 'reason_text') + ['name' => $i->orderItem->name, 'inspected' => (int) $i->returnInspections->sum('quantity'), 'inspections' => $i->returnInspections->map(fn ($x) => $x->only('result', 'disposition', 'quantity', 'notes'))])];
         if ($full) {
             $s = $r->reverse_shipment_id ? Shipment::find($r->reverse_shipment_id) : null;
-            $out += ['shipment' => $s ? \App\Modules\Shipments\ShipmentView::brief($s) : null, 'refunds' => Refund::where('return_id', $r->id)->get(['id', 'amount_minor', 'currency', 'status', 'method', 'external_reference']),
+            $out += ['shipment' => $s ? ShipmentView::brief($s) : null, 'refunds' => Refund::where('return_id', $r->id)->get(['id', 'amount_minor', 'currency', 'status', 'method', 'external_reference']),
                 'suggested_refund_minor' => $r->returnItems->sum(fn ($i) => intdiv($i->orderItem->total_minor * $i->quantity, $i->orderItem->quantity))];
         }
 

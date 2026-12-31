@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A balanced money event, append only. */
 class LedgerJournal extends TenantModel
@@ -16,38 +18,38 @@ class LedgerJournal extends TenantModel
         'created_at' => 'immutable_datetime',
     ];
 
-    public function reversesJournal(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function reversesJournal(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\LedgerJournal::class, 'reverses_journal_id');
+        return $this->belongsTo(LedgerJournal::class, 'reverses_journal_id');
     }
 
-    public function createdBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function createdBy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
-    public function ledgerJournalsByReversesJournal(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function ledgerJournalsByReversesJournal(): HasMany
     {
-        return $this->hasMany(\App\Models\LedgerJournal::class, 'reverses_journal_id');
+        return $this->hasMany(LedgerJournal::class, 'reverses_journal_id');
     }
 
-    public function walletTransactionsByJournal(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function walletTransactionsByJournal(): HasMany
     {
-        return $this->hasMany(\App\Models\WalletTransaction::class, 'journal_id');
+        return $this->hasMany(WalletTransaction::class, 'journal_id');
     }
 
-    public function shipmentChargesByJournal(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function shipmentChargesByJournal(): HasMany
     {
-        return $this->hasMany(\App\Models\ShipmentCharge::class, 'journal_id');
+        return $this->hasMany(ShipmentCharge::class, 'journal_id');
     }
 
-    public function codRemittancesByJournal(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function codRemittancesByJournal(): HasMany
     {
-        return $this->hasMany(\App\Models\CodRemittance::class, 'journal_id');
+        return $this->hasMany(CodRemittance::class, 'journal_id');
     }
 
-    public function refundsByJournal(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function refundsByJournal(): HasMany
     {
-        return $this->hasMany(\App\Models\Refund::class, 'journal_id');
+        return $this->hasMany(Refund::class, 'journal_id');
     }
 }

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\Bytea;
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Normalised scans, append only. */
 class TrackingEvent extends TenantModel
@@ -12,23 +14,23 @@ class TrackingEvent extends TenantModel
     public const UPDATED_AT = null;
 
     protected $casts = [
-        'dedupe_hash' => \App\Support\Bytea::class,
+        'dedupe_hash' => Bytea::class,
         'occurred_at' => 'immutable_datetime',
         'created_at' => 'immutable_datetime',
     ];
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function shipment(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Shipment::class, 'shipment_id');
+        return $this->belongsTo(Shipment::class, 'shipment_id');
     }
 
-    public function awb(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function awb(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Awb::class, 'awb_id');
+        return $this->belongsTo(Awb::class, 'awb_id');
     }
 
-    public function inboundEvent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function inboundEvent(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\InboundEvent::class, 'inbound_event_id');
+        return $this->belongsTo(InboundEvent::class, 'inbound_event_id');
     }
 }

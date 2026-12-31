@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Balance held with a provider. */
 class Wallet extends TenantModel
@@ -17,18 +19,18 @@ class Wallet extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function integrationAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function integrationAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\IntegrationAccount::class, 'integration_account_id');
+        return $this->belongsTo(IntegrationAccount::class, 'integration_account_id');
     }
 
-    public function ledgerAccount(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function ledgerAccount(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\LedgerAccount::class, 'ledger_account_id');
+        return $this->belongsTo(LedgerAccount::class, 'ledger_account_id');
     }
 
-    public function walletTransactions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function walletTransactions(): HasMany
     {
-        return $this->hasMany(\App\Models\WalletTransaction::class, 'wallet_id');
+        return $this->hasMany(WalletTransaction::class, 'wallet_id');
     }
 }

@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Support\TenantModel;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** A dispute raised with a courier. */
 class BillingDispute extends TenantModel
 {
     protected $table = 'billing_disputes';
+
+    protected $attributes = ['status' => 'open'];
 
     protected $casts = [
         'claimed_minor' => 'integer',
@@ -16,18 +19,18 @@ class BillingDispute extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function courierInvoice(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function courierInvoice(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CourierInvoice::class, 'courier_invoice_id');
+        return $this->belongsTo(CourierInvoice::class, 'courier_invoice_id');
     }
 
-    public function weightDiscrepancy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function weightDiscrepancy(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\WeightDiscrepancy::class, 'weight_discrepancy_id');
+        return $this->belongsTo(WeightDiscrepancy::class, 'weight_discrepancy_id');
     }
 
-    public function codRemittance(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function codRemittance(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\CodRemittance::class, 'cod_remittance_id');
+        return $this->belongsTo(CodRemittance::class, 'cod_remittance_id');
     }
 }

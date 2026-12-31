@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shipments;
 
+use App\Models\AllocationDecision;
 use App\Models\Awb;
 use App\Models\BookingAttempt;
 use App\Models\Shipment;
@@ -32,7 +33,7 @@ final class ShipmentView
                 'events' => $s->trackingEvents()->orderByDesc('occurred_at')->orderByDesc('created_at')->limit(100)->get()->map(fn ($e) => $e->only('canonical_status', 'provider_status', 'location', 'remarks', 'occurred_at', 'source')),
                 'exceptions' => $s->shipmentExceptions()->orderByDesc('created_at')->get()->map(fn ($e) => $e->only('id', 'type', 'status', 'detail', 'created_at')),
                 'charges' => $s->shipmentCharges()->get()->map(fn ($c) => $c->only('stage', 'type', 'amount_minor', 'currency')), 'documents' => Documents::list($s),
-                'decision' => $s->rate_quote_id ? \App\Models\AllocationDecision::where('selected_quote_id', $s->rate_quote_id)->orderByDesc('created_at')->first()?->only('is_manual_override', 'override_reason', 'explanation') : null];
+                'decision' => $s->rate_quote_id ? AllocationDecision::where('selected_quote_id', $s->rate_quote_id)->orderByDesc('created_at')->first()?->only('is_manual_override', 'override_reason', 'explanation') : null];
     }
 
     public static function event(Shipment $s): array

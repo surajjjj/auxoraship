@@ -15,6 +15,7 @@ use App\Support\Sequence;
 use App\Support\Settings;
 use App\Support\Tenancy;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /** GST invoices with prices that include tax. The numbers run on without gaps inside a financial year. */
@@ -24,7 +25,7 @@ final class Invoicing
 
     public static function year(?\DateTimeInterface $d = null): string
     {
-        $d = \Carbon\CarbonImmutable::instance($d ?? now())->setTimezone('Asia/Kolkata');
+        $d = CarbonImmutable::instance($d ?? now())->setTimezone('Asia/Kolkata');
         $y = $d->month >= 4 ? $d->year : $d->year - 1;
 
         return $y.'-'.substr((string) ($y + 1), 2);
