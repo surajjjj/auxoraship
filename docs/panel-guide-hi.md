@@ -1,0 +1,52 @@
+# Auxoraship panel guide
+
+रोज़ के काम का छोटा guide। Button और page के नाम वैसे ही English में लिखे हैं जैसे panel में दिखते हैं।
+
+## पहली बार setup
+
+1. **Warehouse, New warehouse:** जहाँ से parcel जाता है, उसका पूरा address और phone।
+2. **Inventory, Products:** हर SKU का weight और size भरें। गलत weight से courier बाद में extra charge लगाता है।
+3. **Integrations, Add new:** store (Shopify, WooCommerce) और courier जोड़ें। अपनी website के लिए **Settings, API keys**।
+4. **Settings, Company:** GSTIN और legal name। Invoice के लिए ज़रूरी है।
+5. **Settings, Shipping:** default box, label का paper size, और courier चुनने में price, speed, delivery record, RTO का वज़न।
+6. **Team, Invite:** staff को role के साथ बुलाएँ। Packing वाले को Warehouse role दें, उसे पैसों का हिसाब नहीं दिखेगा।
+
+Courier key आने तक **Test courier** से पूरा काम सीख सकते हैं। उसके हर parcel पर TEST लिखा रहता है और वह असली हिसाब में नहीं गिना जाता।
+
+## रोज़ का काम
+
+1. **Orders, Ready:** orders चुनें, **Book couriers** दबाएँ। एक order के लिए **Ship** दबाकर prices भी देख सकते हैं।
+2. **Shipments:** चुनकर **Print labels**, फिर **Ask for pickup** और **Make manifest**।
+3. **Pack station:** पहले box का label scan करें, फिर products। गलत product पर लाल message आता है। फिर **Hand to the courier** में scan करें।
+4. **NDR:** delivery नहीं हुई तो **Answer by** समय से पहले जवाब दें: Deliver again, Correct the address, या Send it back।
+5. **RTO:** parcel वापस आए तो **Check in** करें, तभी stock सही रहेगा।
+
+## Status का मतलब
+
+| दिखता है | मतलब | क्या करें |
+|---|---|---|
+| Booked | Courier ने AWB दे दिया | Label print करें |
+| Booking failed | Courier ने मना किया, कारण साथ में है | ठीक करके **Try again** |
+| Check with the courier | Courier का साफ जवाब नहीं आया | **Ask the courier again**। Panel खुद दोबारा book नहीं करता, ताकि दो charge न लगें |
+| To correct | Address या phone अधूरा है | Order खोलकर **Edit** |
+| On hold | Order रुका हुआ है | कारण देखें, फिर **Release** |
+
+## पैसे
+
+- **COD, Import a COD payment:** courier की payment file डालें। हर AWB अपने आप मिलाया जाता है और कम आया पैसा अलग दिखता है। पैसा bank में आने पर **Money received**।
+- **Finance, Courier bills:** courier का bill डालें। जो line booking के समय की price से अलग है, वह **To check** में आती है।
+- **Finance, Weight differences:** courier ने ज़्यादा weight लगाया हो तो **Dispute** करें और photo जोड़ें। Claim courier को आपको ही भेजना है।
+- **Reconciliation:** COD, shipping cost, wallet, orders या tracking का मिलान।
+- Ledger की entry बदली या मिटाई नहीं जा सकती। गलती हो तो उलटी entry बनती है।
+
+## अपने आप होने वाले काम
+
+**Automation** में तैयार ideas हैं, जैसे बड़े COD order रोकना या सही order अपने आप book करना। नया rule तब तक draft रहता है जब तक आप **Switch on** न करें। **What ran** में हर rule का नतीजा दिखता है।
+
+**AI analytics** में सवाल लिखें, जैसे "आज के ऑर्डर" या "RTO rate by courier last 30 days"। जवाब आपके ही records से गिना जाता है। Risk score सिर्फ सलाह है।
+
+## सुरक्षा
+
+- **Security** में two-step sign-in चालू करें और recovery codes संभालकर रखें।
+- किसी ने काम छोड़ा तो **Team, Edit, No access**।
+- API key सिर्फ एक बार दिखती है। लीक हो जाए तो तुरंत **Delete** करें।

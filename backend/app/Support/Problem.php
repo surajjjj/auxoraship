@@ -43,7 +43,7 @@ final class Problem extends \RuntimeException
     public static function response(int $status, string $code, string $detail, array $errors = [], array $headers = []): JsonResponse
     {
         return response()->json(array_filter([
-            'type' => 'https://auxoraship.example/problems/'.$code,
+            'type' => 'urn:auxoraship:problem:'.$code,
             'title' => Response::$statusTexts[$status] ?? 'Error',
             'status' => $status,
             'code' => $code,

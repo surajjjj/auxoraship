@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { api, useGet, type Row } from "@/lib/api";
 import { label, time, today } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Button, Card, Empty, Form, Head, Load, Modal, Note, open, watchJob, type Field } from "@/ui/kit";
+import { Button, Empty, Form, Head, Load, Modal, Note, open, watchJob, type Field } from "@/ui/kit";
 import { DataTable, chipCol } from "@/ui/table";
 
 const TYPES: Record<string, [string, string, string]> = {
@@ -39,4 +39,3 @@ export function Imports() {
     <div className="cards" style={{ marginBottom: 16 }}>{Object.entries(TYPES).filter(([, t]) => me.can(t[1])).map(([k, t]) => <div key={k} className="tile"><b>{t[0]}</b><p>{t[2]}</p><div className="actions"><Button small onClick={() => importFile(k)}>Import</Button></div></div>)}</div>
     <DataTable screen="imports" endpoint="imports" filters={[{ key: "type", label: "Type", options: Object.entries(TYPES).map(([k, t]) => [k, t[0]]) }]} columns={[{ key: "type", label: "Type", get: (r) => TYPES[r.type]?.[0] ?? label(r.type) }, { key: "created_at", label: "Started", get: (r) => time(r.created_at) }, { key: "total", label: "Lines", num: true }, { key: "failed", label: "Not imported", num: true }, chipCol(), { key: "do", label: "", get: () => "", cell: (r) => <Button small onClick={() => watchJob("Import result", r)}>Details</Button> }]} empty={<Empty title="No imports yet" />} /></>;
 }
-export { Card };

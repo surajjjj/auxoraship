@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { api, useGet, type Row } from "@/lib/api";
-import { kg, label, money, pct, time, today } from "@/lib/format";
+import { kg, label, money, pct, time } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Act, Button, Card, Chip, Drawer, Empty, Head, KV, Load, Note, TestTag, form, open, Modal, toast, useUrl, watchJob, type Field } from "@/ui/kit";
+import { Act, Button, Card, Chip, Drawer, Empty, Head, KV, Load, Note, TestTag, form, toast, useUrl, watchJob, type Field } from "@/ui/kit";
 import { DataTable, opts } from "@/ui/table";
 import { shipOrder } from "@/ui/booking";
 import { importFile } from "./imports";
@@ -115,4 +115,3 @@ export async function newReturn(o: Row) {
     submit: (v) => { const l = v.items.filter((x: Row) => x.quantity > 0); if (!l.length) throw new Error("Enter how many pieces come back."); return api("returns", "POST", { order_id: o.id, type: v.type, items: l }); }, done: "The return is created",
   });
 }
-export { today, open, Modal };

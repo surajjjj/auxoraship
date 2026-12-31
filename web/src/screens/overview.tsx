@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useGet, type Row } from "@/lib/api";
 import { money, num, pct } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Button, Card, Empty, Head, Load, Note, useUrl } from "@/ui/kit";
+import { Card, Empty, Head, Load, Note, useUrl } from "@/ui/kit";
 import { DayLines } from "@/ui/chart";
 
 const Stat = ({ name, value, sub, href }: { name: string; value: string; sub?: string; href: string }) => <Link href={href}><span>{name}</span><strong>{value}</strong>{sub && <small>{sub}</small>}</Link>;
@@ -49,4 +49,3 @@ function Setup({ s }: { s: Row }) {
   if (steps.every((x) => x[0])) return null;
   return <Card title="Get ready to ship"><ol className="steps">{steps.map(([ok, t, href, b], i) => <li key={t} className={ok ? "done" : ""}><span>{ok ? "✓" : i + 1}</span><span className="grow">{t}</span>{!ok && <Link className="btn small" href={href}>{b}</Link>}</li>)}</ol></Card>;
 }
-export { Button };

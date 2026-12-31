@@ -21,9 +21,15 @@ final class AutomationController
         return response()->json(['triggers' => Engine::TRIGGERS, 'actions' => Engine::ACTIONS, 'fields' => Conditions::FIELDS, 'ops' => Conditions::OPS, 'templates' => array_keys(Templates::ALL)]);
     }
 
+    /** No conditions means {} in JSON, not []. */
+    private static function shape(array $d): array
+    {
+        return ['conditions' => (object) ($d['conditions'] ?? []), 'actions' => $d['actions'] ?? []];
+    }
+
     private static function rule(AutomationRule $x): array
     {
-        return $x->only('id', 'name', 'trigger_event', 'priority', 'status', 'created_at', 'updated_at') + ['version' => $x->current_version, 'definition' => AutomationRuleVersion::where('automation_rule_id', $x->id)->where('version', $x->current_version)->value('definition') ?? new \stdClass,
+        return $x->only('id', 'name', 'trigger_event', 'priority', 'status', 'created_at', 'updated_at') + ['version' => $x->current_version, 'definition' => self::shape(AutomationRuleVersion::where('automation_rule_id', $x->id)->where('version', $x->current_version)->value('definition') ?? []),
             'last_run' => AutomationRun::whereIn('automation_rule_version_id', AutomationRuleVersion::where('automation_rule_id', $x->id)->select('id'))->orderByDesc('created_at')->first()?->only('status', 'created_at', 'error')];
     }
 

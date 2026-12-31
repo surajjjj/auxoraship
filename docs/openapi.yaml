@@ -1,0 +1,6576 @@
+openapi: 3.1.0
+info:
+  title: Auxoraship API
+  version: 1.0.0
+  description: The public API of Auxoraship. The same calls serve the panel. Money is in paise, weight in grams, size in millimetres, time in UTC. Every POST needs
+    an Idempotency-Key header, so a repeated call never books twice. tools/contract.py checks a running server against this file.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: https://{host}/v1
+  description: Your Auxoraship server
+  variables:
+    host:
+      default: localhost
+tags:
+- name: Orders
+- name: Products and inventory
+- name: Rates
+- name: Shipments
+- name: Tracking
+- name: NDR, RTO and returns
+- name: Finance
+- name: Integrations
+- name: Webhooks
+- name: Automation and AI
+- name: Developer and audit
+paths:
+  /orders:
+    get:
+      tags:
+      - Orders
+      summary: List orders
+      operationId: get_orders
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - new
+          - on_hold
+          - ready
+          - processing
+          - completed
+          - cancelled
+      - name: sales_channel_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: placed_from
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: placed_to
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: q
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: orders:read
+    post:
+      tags:
+      - Orders
+      summary: Create an order
+      operationId: post_orders
+      security:
+      - apiKey: []
+      description: The pair sales_channel_id and external_order_id is unique. Sending the same order again returns 409 with the existing id.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: orders:write
+  /orders/{order_id}:
+    get:
+      tags:
+      - Orders
+      summary: Get an order
+      operationId: get_orders_order_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: orders:read
+    patch:
+      tags:
+      - Orders
+      summary: Change address, warehouse, tags or COD
+      operationId: patch_orders_order_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: orders:write
+  /orders/{order_id}/cancel:
+    post:
+      tags:
+      - Orders
+      summary: Cancel an order
+      operationId: post_orders_order_id_cancel
+      security:
+      - apiKey: []
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: orders:write
+  /orders/import:
+    post:
+      tags:
+      - Orders
+      summary: Import a CSV or Excel file
+      operationId: post_orders_import
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: orders:write
+  /products:
+    get:
+      tags:
+      - Products and inventory
+      summary: List products
+      operationId: get_products
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: inventory:read
+    post:
+      tags:
+      - Products and inventory
+      summary: Create a product with SKUs
+      operationId: post_products
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Product'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: inventory:write
+  /inventory:
+    get:
+      tags:
+      - Products and inventory
+      summary: List stock
+      operationId: get_inventory
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: warehouse_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: sku
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InventoryLevel'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: inventory:read
+  /inventory/adjustments:
+    post:
+      tags:
+      - Products and inventory
+      summary: Add or remove stock
+      operationId: post_inventory_adjustments
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryAdjustment'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryLevel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: inventory:write
+  /warehouses:
+    get:
+      tags:
+      - Products and inventory
+      summary: List warehouses
+      operationId: get_warehouses
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Warehouse'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: inventory:read
+    post:
+      tags:
+      - Products and inventory
+      summary: Create a warehouse
+      operationId: post_warehouses
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Warehouse'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: inventory:write
+  /scans:
+    post:
+      tags:
+      - Products and inventory
+      summary: Record a barcode scan
+      operationId: post_scans
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Scan'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: inventory:write
+  /stock-transfers:
+    post:
+      tags:
+      - Products and inventory
+      summary: Move stock between warehouses
+      operationId: post_stock_transfers
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTransferCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockTransfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: inventory:write
+  /rates/compare:
+    post:
+      tags:
+      - Rates
+      summary: Compare courier rates
+      operationId: post_rates_compare
+      security:
+      - apiKey: []
+      description: A courier that fails or cannot deliver is listed with status error or not_serviceable. Its price is never guessed.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RateRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateComparison'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: rates:read
+  /allocation-rules:
+    get:
+      tags:
+      - Rates
+      summary: List courier rules
+      operationId: get_allocation_rules
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AllocationRule'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: rates:read
+    post:
+      tags:
+      - Rates
+      summary: Create a courier rule
+      operationId: post_allocation_rules
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllocationRule'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllocationRule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: rates:write
+  /shipments:
+    get:
+      tags:
+      - Shipments
+      summary: List shipments
+      operationId: get_shipments
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - draft
+          - booking
+          - booking_unknown
+          - booked
+          - booking_failed
+          - pickup_scheduled
+          - picked_up
+          - in_transit
+          - out_for_delivery
+          - ndr
+          - delivered
+          - rto_initiated
+          - rto_in_transit
+          - rto_delivered
+          - cancel_requested
+          - cancelled
+          - lost
+          - damaged
+          description: booked appears only after the courier confirms. booking_unknown means the courier did not answer clearly; Auxoraship is checking and will not
+            book again until it knows.
+      - name: order_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: awb
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Shipment'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: shipments:read
+    post:
+      tags:
+      - Shipments
+      summary: Create a shipment, and book it if asked
+      operationId: post_shipments
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /shipments/{shipment_id}:
+    get:
+      tags:
+      - Shipments
+      summary: Get a shipment
+      operationId: get_shipments_shipment_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: shipments:read
+  /shipments/{shipment_id}/book:
+    post:
+      tags:
+      - Shipments
+      summary: Book with the courier
+      operationId: post_shipments_shipment_id_book
+      security:
+      - apiKey: []
+      description: Returns 202 with status booking. The result arrives as shipment.booked, shipment.booking_failed or shipment.booking_unknown.
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /shipments/{shipment_id}/cancel:
+    post:
+      tags:
+      - Shipments
+      summary: Ask the courier to cancel
+      operationId: post_shipments_shipment_id_cancel
+      security:
+      - apiKey: []
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /shipments/bulk-book:
+    post:
+      tags:
+      - Shipments
+      summary: Book up to 1,000 shipments
+      operationId: post_shipments_bulk_book
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ids'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /labels:
+    post:
+      tags:
+      - Shipments
+      summary: Get labels as one PDF
+      operationId: post_labels
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Ids'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:read
+  /shipments/{shipment_id}/documents:
+    get:
+      tags:
+      - Shipments
+      summary: List labels, invoices and proof files
+      operationId: get_shipments_shipment_id_documents
+      security:
+      - apiKey: []
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: shipments:read
+  /pickups:
+    post:
+      tags:
+      - Shipments
+      summary: Request a pickup
+      operationId: post_pickups
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PickupCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pickup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+    get:
+      tags:
+      - Shipments
+      summary: List pickups
+      operationId: get_pickups
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Pickup'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: shipments:read
+  /manifests:
+    post:
+      tags:
+      - Shipments
+      summary: Create a manifest
+      operationId: post_manifests
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManifestCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manifest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /manifests/{manifest_id}/close:
+    post:
+      tags:
+      - Shipments
+      summary: Close and hand over
+      operationId: post_manifests_manifest_id_close
+      security:
+      - apiKey: []
+      parameters:
+      - name: manifest_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Manifest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: shipments:write
+  /jobs/{job_id}:
+    get:
+      tags:
+      - Shipments
+      summary: Get the progress of a bulk job
+      operationId: get_jobs_job_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: shipments:read
+  /tracking/{awb_number}:
+    get:
+      tags:
+      - Tracking
+      summary: Track one AWB
+      operationId: get_tracking_awb_number
+      security:
+      - apiKey: []
+      parameters:
+      - name: awb_number
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: tracking:read
+  /shipments/{shipment_id}/refresh-tracking:
+    post:
+      tags:
+      - Tracking
+      summary: Ask the courier for the latest status
+      operationId: post_shipments_shipment_id_refresh_tracking
+      security:
+      - apiKey: []
+      parameters:
+      - name: shipment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: tracking:read
+  /ndr-cases:
+    get:
+      tags:
+      - NDR, RTO and returns
+      summary: List failed deliveries
+      operationId: get_ndr_cases
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - awaiting_customer
+          - action_sent
+          - resolved
+          - converted_to_rto
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NdrCase'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: ndr:read
+  /ndr-cases/{ndr_case_id}:
+    get:
+      tags:
+      - NDR, RTO and returns
+      summary: Get a case
+      operationId: get_ndr_cases_ndr_case_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: ndr_case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NdrCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: ndr:read
+  /ndr-cases/{ndr_case_id}/actions:
+    post:
+      tags:
+      - NDR, RTO and returns
+      summary: Send an action to the courier
+      operationId: post_ndr_cases_ndr_case_id_actions
+      security:
+      - apiKey: []
+      description: An action the courier does not support returns 422 with code capability_not_available.
+      parameters:
+      - name: ndr_case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NdrActionCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NdrAction'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: ndr:write
+  /rtos:
+    get:
+      tags:
+      - NDR, RTO and returns
+      summary: List returns to origin
+      operationId: get_rtos
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Rto'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: ndr:read
+  /returns:
+    get:
+      tags:
+      - NDR, RTO and returns
+      summary: List customer returns
+      operationId: get_returns
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - requested
+          - approved
+          - rejected
+          - pickup_booked
+          - in_transit
+          - received
+          - inspected
+          - closed
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Return'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: returns:read
+    post:
+      tags:
+      - NDR, RTO and returns
+      summary: Create a return or exchange
+      operationId: post_returns
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Return'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: returns:write
+  /returns/{return_id}/approve:
+    post:
+      tags:
+      - NDR, RTO and returns
+      summary: Approve and book reverse pickup
+      operationId: post_returns_return_id_approve
+      security:
+      - apiKey: []
+      parameters:
+      - name: return_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Return'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: returns:write
+  /returns/{return_id}/inspections:
+    post:
+      tags:
+      - NDR, RTO and returns
+      summary: Record a quality check
+      operationId: post_returns_return_id_inspections
+      security:
+      - apiKey: []
+      parameters:
+      - name: return_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InspectionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Return'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: returns:write
+  /wallets:
+    get:
+      tags:
+      - Finance
+      summary: List courier wallets
+      operationId: get_wallets
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Wallet'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: finance:read
+  /ledger-entries:
+    get:
+      tags:
+      - Finance
+      summary: List ledger lines
+      operationId: get_ledger_entries
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: account_code
+        in: query
+        schema:
+          type: string
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LedgerEntry'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: finance:read
+  /courier-invoices:
+    get:
+      tags:
+      - Finance
+      summary: List courier bills
+      operationId: get_courier_invoices
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CourierInvoice'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: finance:read
+  /courier-invoices/import:
+    post:
+      tags:
+      - Finance
+      summary: Import a courier bill
+      operationId: post_courier_invoices_import
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: finance:write
+  /weight-discrepancies:
+    get:
+      tags:
+      - Finance
+      summary: List weight differences
+      operationId: get_weight_discrepancies
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - accepted
+          - disputed
+          - won
+          - lost
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WeightDiscrepancy'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: finance:read
+  /weight-discrepancies/{weight_discrepancy_id}/dispute:
+    post:
+      tags:
+      - Finance
+      summary: Dispute a weight
+      operationId: post_weight_discrepancies_weight_discrepancy_id_dispute
+      security:
+      - apiKey: []
+      parameters:
+      - name: weight_discrepancy_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisputeCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dispute'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: finance:write
+  /cod-remittances:
+    get:
+      tags:
+      - Finance
+      summary: List COD payments
+      operationId: get_cod_remittances
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - imported
+          - matched
+          - partly_matched
+          - disputed
+          - closed
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CodRemittance'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: finance:read
+  /cod-remittances/import:
+    post:
+      tags:
+      - Finance
+      summary: Import a COD payment report
+      operationId: post_cod_remittances_import
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: finance:write
+  /invoices:
+    get:
+      tags:
+      - Finance
+      summary: List GST invoices
+      operationId: get_invoices
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TaxInvoice'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: finance:read
+  /refunds:
+    post:
+      tags:
+      - Finance
+      summary: Record a refund
+      operationId: post_refunds
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: finance:write
+  /reconciliations:
+    post:
+      tags:
+      - Finance
+      summary: Start a reconciliation
+      operationId: post_reconciliations
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReconciliationCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reconciliation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: finance:write
+  /reconciliations/{reconciliation_id}:
+    get:
+      tags:
+      - Finance
+      summary: Get a reconciliation
+      operationId: get_reconciliations_reconciliation_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: reconciliation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reconciliation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: finance:read
+  /connectors:
+    get:
+      tags:
+      - Integrations
+      summary: List connectors and what each supports
+      operationId: get_connectors
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Connector'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: integrations:read
+  /connectors/{code}:
+    get:
+      tags:
+      - Integrations
+      summary: Get one connector
+      operationId: get_connectors_code
+      security:
+      - apiKey: []
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connector'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: integrations:read
+  /integrations:
+    get:
+      tags:
+      - Integrations
+      summary: List connected accounts
+      operationId: get_integrations
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Integration'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: integrations:read
+    post:
+      tags:
+      - Integrations
+      summary: Connect an account
+      operationId: post_integrations
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntegrationCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Integration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: integrations:write
+  /integrations/{integration_id}/test:
+    post:
+      tags:
+      - Integrations
+      summary: Test a connection
+      operationId: post_integrations_integration_id_test
+      security:
+      - apiKey: []
+      parameters:
+      - name: integration_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionTest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: integrations:write
+  /integrations/{integration_id}/sync:
+    post:
+      tags:
+      - Integrations
+      summary: Sync now
+      operationId: post_integrations_integration_id_sync
+      security:
+      - apiKey: []
+      parameters:
+      - name: integration_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: integrations:write
+  /integrations/{integration_id}:
+    delete:
+      tags:
+      - Integrations
+      summary: Disconnect an account
+      operationId: delete_integrations_integration_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: integration_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: integrations:write
+  /custom-connectors:
+    get:
+      tags:
+      - Integrations
+      summary: List custom connectors
+      operationId: get_custom_connectors
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CustomConnector'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: integrations:read
+  /custom-connectors/{custom_connector_id}/versions:
+    post:
+      tags:
+      - Integrations
+      summary: Save a new version
+      operationId: post_custom_connectors_custom_connector_id_versions
+      security:
+      - apiKey: []
+      parameters:
+      - name: custom_connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomConnectorVersion'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomConnector'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: integrations:write
+  /custom-connectors/{custom_connector_id}/test:
+    post:
+      tags:
+      - Integrations
+      summary: Try a sample payload
+      operationId: post_custom_connectors_custom_connector_id_test
+      security:
+      - apiKey: []
+      parameters:
+      - name: custom_connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionTest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: integrations:write
+  /webhook-subscriptions:
+    get:
+      tags:
+      - Webhooks
+      summary: List subscriptions
+      operationId: get_webhook_subscriptions
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebhookSubscription'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: webhooks:read
+    post:
+      tags:
+      - Webhooks
+      summary: Subscribe a URL
+      operationId: post_webhook_subscriptions
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookSubscriptionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSubscription'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: webhooks:write
+  /webhook-subscriptions/{subscription_id}:
+    delete:
+      tags:
+      - Webhooks
+      summary: Delete a subscription
+      operationId: delete_webhook_subscriptions_subscription_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: subscription_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: webhooks:write
+  /webhook-subscriptions/{subscription_id}/rotate-secret:
+    post:
+      tags:
+      - Webhooks
+      summary: Rotate the signing secret
+      operationId: post_webhook_subscriptions_subscription_id_rotate_secret
+      security:
+      - apiKey: []
+      parameters:
+      - name: subscription_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSubscription'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: webhooks:write
+  /webhook-deliveries:
+    get:
+      tags:
+      - Webhooks
+      summary: List deliveries
+      operationId: get_webhook_deliveries
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: subscription_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - pending
+          - delivering
+          - delivered
+          - retrying
+          - dead
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebhookDelivery'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: webhooks:read
+  /webhook-deliveries/{delivery_id}/replay:
+    post:
+      tags:
+      - Webhooks
+      summary: Send again
+      operationId: post_webhook_deliveries_delivery_id_replay
+      security:
+      - apiKey: []
+      parameters:
+      - name: delivery_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: webhooks:write
+  /automation-rules:
+    get:
+      tags:
+      - Automation and AI
+      summary: List rules
+      operationId: get_automation_rules
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AutomationRule'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: automation:read
+    post:
+      tags:
+      - Automation and AI
+      summary: Create a rule
+      operationId: post_automation_rules
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRule'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: automation:write
+  /automation-rules/{rule_id}:
+    put:
+      tags:
+      - Automation and AI
+      summary: Save a new version of a rule
+      operationId: put_automation_rules_rule_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutomationRule'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationRule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: automation:write
+  /automation-runs:
+    get:
+      tags:
+      - Automation and AI
+      summary: List runs
+      operationId: get_automation_runs
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AutomationRun'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: automation:read
+  /predictions:
+    get:
+      tags:
+      - Automation and AI
+      summary: List AI scores with reasons
+      operationId: get_predictions
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Prediction'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: analytics:read
+  /analytics/ask:
+    post:
+      tags:
+      - Automation and AI
+      summary: Ask a question in plain words
+      operationId: post_analytics_ask
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsQuestion'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: analytics:read
+  /reports:
+    post:
+      tags:
+      - Automation and AI
+      summary: Export a report
+      operationId: post_reports
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportCreate'
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: analytics:read
+  /api-keys:
+    get:
+      tags:
+      - Developer and audit
+      summary: List API keys
+      operationId: get_api_keys
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiKey'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: admin:read
+    post:
+      tags:
+      - Developer and audit
+      summary: Create an API key
+      operationId: post_api_keys
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      x-scope: admin:write
+  /api-keys/{api_key_id}:
+    delete:
+      tags:
+      - Developer and audit
+      summary: Revoke an API key
+      operationId: delete_api_keys_api_key_id
+      security:
+      - apiKey: []
+      parameters:
+      - name: api_key_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Done
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-scope: admin:write
+  /api-usage:
+    get:
+      tags:
+      - Developer and audit
+      summary: See API usage
+      operationId: get_api_usage
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiUsage'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: admin:read
+  /audit-logs:
+    get:
+      tags:
+      - Developer and audit
+      summary: List audit logs
+      operationId: get_audit_logs
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - page
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLog'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+      x-scope: admin:read
+  /files:
+    post:
+      tags:
+      - Developer and audit
+      summary: Upload a CSV or Excel file for an import, or a photo
+      operationId: post_files
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - for
+              properties:
+                file:
+                  type: string
+                  format: binary
+                for:
+                  enum:
+                  - import
+                  - photo
+                type:
+                  type: string
+                  description: 'With for=import: the import type, to suggest a mapping'
+      responses:
+        '201':
+          description: Stored. Use file_key in /imports or as a photo key
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - file_key
+                properties:
+                  file_key:
+                    type: string
+  /imports:
+    post:
+      tags:
+      - Developer and audit
+      summary: Import an uploaded file
+      description: type is orders, products, inventory, rate_card, courier_invoice or cod_remittance. The key needs the write scope of that area.
+      operationId: post_imports
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - type
+              - file_key
+              properties:
+                type:
+                  type: string
+                file_key:
+                  type: string
+                mapping:
+                  type: object
+                  additionalProperties:
+                    type:
+                    - string
+                    - 'null'
+                  description: 'our field: column name in the file'
+                options:
+                  type: object
+      responses:
+        '202':
+          description: Accepted, work continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+webhooks:
+  order.created:
+    post:
+      tags:
+      - Webhooks
+      summary: An order arrives from any channel for the first time
+      operationId: event_order_created
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: order.created
+                  data:
+                    $ref: '#/components/schemas/Order'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  order.updated:
+    post:
+      tags:
+      - Webhooks
+      summary: Address, items, payment or tags change
+      operationId: event_order_updated
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: order.updated
+                  data:
+                    $ref: '#/components/schemas/Order'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  order.cancelled:
+    post:
+      tags:
+      - Webhooks
+      summary: The channel or the seller cancels
+      operationId: event_order_cancelled
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: order.cancelled
+                  data:
+                    $ref: '#/components/schemas/Order'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  order.held:
+    post:
+      tags:
+      - Webhooks
+      summary: A rule or a person puts it on hold
+      operationId: event_order_held
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: order.held
+                  data:
+                    $ref: '#/components/schemas/Order'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  order.fulfillment_synced:
+    post:
+      tags:
+      - Webhooks
+      summary: The AWB was written back to the store
+      operationId: event_order_fulfillment_synced
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: order.fulfillment_synced
+                  data:
+                    $ref: '#/components/schemas/Order'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  order.sync_failed:
+    post:
+      tags:
+      - Webhooks
+      summary: Writing back to the store failed after all retries
+      operationId: event_order_sync_failed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: order.sync_failed
+                  data:
+                    $ref: '#/components/schemas/Order'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.created:
+    post:
+      tags:
+      - Webhooks
+      summary: A draft shipment is saved
+      operationId: event_shipment_created
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.created
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.booked:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier confirmed the booking and gave an AWB
+      operationId: event_shipment_booked
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.booked
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.booking_failed:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier clearly refused
+      operationId: event_shipment_booking_failed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.booking_failed
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.booking_unknown:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier did not answer clearly; Auxoraship is checking
+      operationId: event_shipment_booking_unknown
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.booking_unknown
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.label_ready:
+    post:
+      tags:
+      - Webhooks
+      summary: The label file is ready
+      operationId: event_shipment_label_ready
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.label_ready
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.cancelled:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier confirmed the cancellation
+      operationId: event_shipment_cancelled
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.cancelled
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.cancel_failed:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier refused to cancel
+      operationId: event_shipment_cancel_failed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.cancel_failed
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  shipment.exception_opened:
+    post:
+      tags:
+      - Webhooks
+      summary: Stuck, lost, damaged or delayed
+      operationId: event_shipment_exception_opened
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: shipment.exception_opened
+                  data:
+                    $ref: '#/components/schemas/Shipment'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  pickup.confirmed:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier accepted the pickup
+      operationId: event_pickup_confirmed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: pickup.confirmed
+                  data:
+                    $ref: '#/components/schemas/Pickup'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  pickup.failed:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier refused the pickup
+      operationId: event_pickup_failed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: pickup.failed
+                  data:
+                    $ref: '#/components/schemas/Pickup'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  pickup.missed:
+    post:
+      tags:
+      - Webhooks
+      summary: The slot passed with no pickup scan
+      operationId: event_pickup_missed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: pickup.missed
+                  data:
+                    $ref: '#/components/schemas/Pickup'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  manifest.closed:
+    post:
+      tags:
+      - Webhooks
+      summary: A manifest is closed
+      operationId: event_manifest_closed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: manifest.closed
+                  data:
+                    $ref: '#/components/schemas/Manifest'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  tracking.picked_up:
+    post:
+      tags:
+      - Webhooks
+      summary: First courier scan
+      operationId: event_tracking_picked_up
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: tracking.picked_up
+                  data:
+                    $ref: '#/components/schemas/Tracking'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  tracking.in_transit:
+    post:
+      tags:
+      - Webhooks
+      summary: A movement scan
+      operationId: event_tracking_in_transit
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: tracking.in_transit
+                  data:
+                    $ref: '#/components/schemas/Tracking'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  tracking.out_for_delivery:
+    post:
+      tags:
+      - Webhooks
+      summary: With the rider
+      operationId: event_tracking_out_for_delivery
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: tracking.out_for_delivery
+                  data:
+                    $ref: '#/components/schemas/Tracking'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  tracking.delivered:
+    post:
+      tags:
+      - Webhooks
+      summary: Delivered
+      operationId: event_tracking_delivered
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: tracking.delivered
+                  data:
+                    $ref: '#/components/schemas/Tracking'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  tracking.delayed:
+    post:
+      tags:
+      - Webhooks
+      summary: Past the promised date
+      operationId: event_tracking_delayed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: tracking.delayed
+                  data:
+                    $ref: '#/components/schemas/Tracking'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  ndr.opened:
+    post:
+      tags:
+      - Webhooks
+      summary: A delivery attempt failed
+      operationId: event_ndr_opened
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: ndr.opened
+                  data:
+                    $ref: '#/components/schemas/NdrCase'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  ndr.action_accepted:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier accepted the action
+      operationId: event_ndr_action_accepted
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: ndr.action_accepted
+                  data:
+                    $ref: '#/components/schemas/NdrAction'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  ndr.action_rejected:
+    post:
+      tags:
+      - Webhooks
+      summary: The courier refused the action
+      operationId: event_ndr_action_rejected
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: ndr.action_rejected
+                  data:
+                    $ref: '#/components/schemas/NdrAction'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  ndr.resolved:
+    post:
+      tags:
+      - Webhooks
+      summary: Delivered, or closed another way
+      operationId: event_ndr_resolved
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: ndr.resolved
+                  data:
+                    $ref: '#/components/schemas/NdrCase'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  rto.initiated:
+    post:
+      tags:
+      - Webhooks
+      summary: The parcel is coming back
+      operationId: event_rto_initiated
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: rto.initiated
+                  data:
+                    $ref: '#/components/schemas/Rto'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  rto.delivered:
+    post:
+      tags:
+      - Webhooks
+      summary: The parcel reached the return address
+      operationId: event_rto_delivered
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: rto.delivered
+                  data:
+                    $ref: '#/components/schemas/Rto'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  return.requested:
+    post:
+      tags:
+      - Webhooks
+      summary: A buyer or seller asks for a return
+      operationId: event_return_requested
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: return.requested
+                  data:
+                    $ref: '#/components/schemas/Return'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  return.approved:
+    post:
+      tags:
+      - Webhooks
+      summary: Approved, reverse pickup is being booked
+      operationId: event_return_approved
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: return.approved
+                  data:
+                    $ref: '#/components/schemas/Return'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  return.received:
+    post:
+      tags:
+      - Webhooks
+      summary: Scanned at the warehouse
+      operationId: event_return_received
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: return.received
+                  data:
+                    $ref: '#/components/schemas/Return'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  return.inspected:
+    post:
+      tags:
+      - Webhooks
+      summary: Quality check done
+      operationId: event_return_inspected
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: return.inspected
+                  data:
+                    $ref: '#/components/schemas/Return'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  refund.processed:
+    post:
+      tags:
+      - Webhooks
+      summary: Refund recorded as paid
+      operationId: event_refund_processed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: refund.processed
+                  data:
+                    $ref: '#/components/schemas/Refund'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  wallet.low_balance:
+    post:
+      tags:
+      - Webhooks
+      summary: A courier wallet is under its limit
+      operationId: event_wallet_low_balance
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: wallet.low_balance
+                  data:
+                    $ref: '#/components/schemas/Wallet'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  courier_invoice.imported:
+    post:
+      tags:
+      - Webhooks
+      summary: A courier bill was read
+      operationId: event_courier_invoice_imported
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: courier_invoice.imported
+                  data:
+                    $ref: '#/components/schemas/CourierInvoice'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  weight_discrepancy.opened:
+    post:
+      tags:
+      - Webhooks
+      summary: Billed weight is above declared weight
+      operationId: event_weight_discrepancy_opened
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: weight_discrepancy.opened
+                  data:
+                    $ref: '#/components/schemas/WeightDiscrepancy'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  cod_remittance.received:
+    post:
+      tags:
+      - Webhooks
+      summary: A COD payment report was read
+      operationId: event_cod_remittance_received
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: cod_remittance.received
+                  data:
+                    $ref: '#/components/schemas/CodRemittance'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  reconciliation.mismatch_found:
+    post:
+      tags:
+      - Webhooks
+      summary: Expected and actual money differ
+      operationId: event_reconciliation_mismatch_found
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: reconciliation.mismatch_found
+                  data:
+                    $ref: '#/components/schemas/Reconciliation'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  inventory.low_stock:
+    post:
+      tags:
+      - Webhooks
+      summary: Stock is under its limit
+      operationId: event_inventory_low_stock
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: inventory.low_stock
+                  data:
+                    $ref: '#/components/schemas/InventoryLevel'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  inventory.changed:
+    post:
+      tags:
+      - Webhooks
+      summary: Available stock changed
+      operationId: event_inventory_changed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: inventory.changed
+                  data:
+                    $ref: '#/components/schemas/InventoryLevel'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  integration.connected:
+    post:
+      tags:
+      - Webhooks
+      summary: An account passed its test
+      operationId: event_integration_connected
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: integration.connected
+                  data:
+                    $ref: '#/components/schemas/Integration'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  integration.error:
+    post:
+      tags:
+      - Webhooks
+      summary: A token expired or calls keep failing
+      operationId: event_integration_error
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: integration.error
+                  data:
+                    $ref: '#/components/schemas/Integration'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  automation.run_failed:
+    post:
+      tags:
+      - Webhooks
+      summary: A rule failed after its retries
+      operationId: event_automation_run_failed
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: automation.run_failed
+                  data:
+                    $ref: '#/components/schemas/AutomationRun'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+  webhook.test:
+    post:
+      tags:
+      - Webhooks
+      summary: You pressed Send test event
+      operationId: event_webhook_test
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/WebhookId'
+      - $ref: '#/components/parameters/WebhookTimestamp'
+      - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/Event'
+              - type: object
+                properties:
+                  type:
+                    const: webhook.test
+                  data:
+                    $ref: '#/components/schemas/WebhookSubscription'
+      responses:
+        2XX:
+          description: Received. Reply within 10 seconds.
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: ax_live_… for real work, ax_test_… for the test courier only. Make keys in the panel under Settings, API keys.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+      description: A unique value for this action. The same key with the same body returns the first answer for 24 hours.
+    WebhookId:
+      name: webhook-id
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Same value on every retry. Use it to drop duplicates.
+    WebhookTimestamp:
+      name: webhook-timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Unix seconds. Reject anything older than 5 minutes.
+    WebhookSignature:
+      name: webhook-signature
+      in: header
+      required: true
+      schema:
+        type: string
+      description: v1, then base64 HMAC-SHA256 of id.timestamp.body
+  responses:
+    Unauthorized:
+      description: Key missing, wrong or expired
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Key lacks the scope
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Not found in your account
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Duplicate, or not allowed in the current status
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Invalid:
+      description: Input is not valid, or the courier does not support it
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    RateLimited:
+      description: Too many requests
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required:
+      - type
+      - title
+      - status
+      - code
+      - request_id
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        request_id:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              code:
+                type: string
+              message:
+                type: string
+    Page:
+      type: object
+      required:
+      - has_more
+      properties:
+        next_cursor:
+          type:
+          - string
+          - 'null'
+        has_more:
+          type: boolean
+    Address:
+      type: object
+      required:
+      - name
+      - phone
+      - line1
+      - postal_code
+      - country
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+          description: E.164
+          examples:
+          - '+919800000000'
+        email:
+          type: string
+        line1:
+          type: string
+        line2:
+          type:
+          - string
+          - 'null'
+        landmark:
+          type:
+          - string
+          - 'null'
+        city:
+          type: string
+        state:
+          type: string
+        postal_code:
+          type: string
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+    OrderItemInput:
+      type: object
+      required:
+      - external_item_id
+      - name
+      - quantity
+      - unit_price_minor
+      properties:
+        external_item_id:
+          type: string
+        sku:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+          minimum: 1
+        unit_price_minor:
+          type: integer
+          minimum: 0
+        discount_minor:
+          type: integer
+        tax_minor:
+          type: integer
+        hsn_code:
+          type: string
+    OrderCreate:
+      type: object
+      required:
+      - external_order_id
+      - placed_at
+      - currency
+      - payment_method
+      - total_minor
+      - shipping_address
+      - items
+      properties:
+        external_order_id:
+          type: string
+        sales_channel_id:
+          type: string
+          format: uuid
+        order_number:
+          type: string
+        placed_at:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        payment_method:
+          type: string
+          enum:
+          - prepaid
+          - cod
+          - partial_cod
+        subtotal_minor:
+          type: integer
+        discount_minor:
+          type: integer
+        shipping_minor:
+          type: integer
+        tax_minor:
+          type: integer
+        total_minor:
+          type: integer
+        cod_amount_minor:
+          type: integer
+        shipping_address:
+          $ref: '#/components/schemas/Address'
+        billing_address:
+          $ref: '#/components/schemas/Address'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemInput'
+          minItems: 1
+        warehouse_id:
+          type: string
+          format: uuid
+        tags:
+          type: array
+          items:
+            type: string
+    Order:
+      allOf:
+      - $ref: '#/components/schemas/OrderCreate'
+      - type: object
+        required:
+        - id
+        - status
+        - fulfillment_status
+        properties:
+          id:
+            type: string
+            format: uuid
+          status:
+            type: string
+            enum:
+            - new
+            - on_hold
+            - ready
+            - processing
+            - completed
+            - cancelled
+          fulfillment_status:
+            type: string
+            enum:
+            - unfulfilled
+            - partial
+            - fulfilled
+            - returned
+          payment_status:
+            type: string
+            enum:
+            - pending
+            - paid
+            - partially_paid
+            - refunded
+          created_at:
+            type: string
+            format: date-time
+          updated_at:
+            type: string
+            format: date-time
+    OrderUpdate:
+      type: object
+      properties:
+        shipping_address:
+          $ref: '#/components/schemas/Address'
+        warehouse_id:
+          type: string
+          format: uuid
+        tags:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        cod_amount_minor:
+          type: integer
+    PackageInput:
+      type: object
+      required:
+      - weight_g
+      - length_mm
+      - width_mm
+      - height_mm
+      properties:
+        weight_g:
+          type: integer
+          minimum: 1
+        length_mm:
+          type: integer
+          minimum: 1
+        width_mm:
+          type: integer
+          minimum: 1
+        height_mm:
+          type: integer
+          minimum: 1
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - order_item_id
+            - quantity
+            properties:
+              order_item_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+    RateRequest:
+      type: object
+      required:
+      - origin
+      - destination
+      - packages
+      - payment_method
+      - declared_value_minor
+      - currency
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        origin:
+          type: object
+          required:
+          - postal_code
+          - country
+          properties:
+            postal_code:
+              type: string
+            country:
+              type: string
+        destination:
+          type: object
+          required:
+          - postal_code
+          - country
+          properties:
+            postal_code:
+              type: string
+            country:
+              type: string
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackageInput'
+          minItems: 1
+        payment_method:
+          type: string
+          enum:
+          - prepaid
+          - cod
+        cod_amount_minor:
+          type: integer
+        declared_value_minor:
+          type: integer
+        currency:
+          type: string
+        direction:
+          type: string
+          enum:
+          - forward
+          - reverse
+    RateQuote:
+      type: object
+      required:
+      - id
+      - courier_service_id
+      - source
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        courier_service_id:
+          type: string
+          format: uuid
+        courier_name:
+          type: string
+        service_name:
+          type: string
+        source:
+          type: string
+          enum:
+          - provider_api
+          - rate_card
+          description: provider_api is a live price; rate_card is calculated from the stored contract.
+        status:
+          type: string
+          enum:
+          - quoted
+          - not_serviceable
+          - error
+        chargeable_weight_g:
+          type: integer
+        freight_minor:
+          type: integer
+        cod_fee_minor:
+          type: integer
+        surcharge_minor:
+          type: integer
+        tax_minor:
+          type: integer
+        total_minor:
+          type: integer
+        currency:
+          type: string
+        eta_days:
+          type:
+          - integer
+          - 'null'
+        delivery_success_rate:
+          type:
+          - number
+          - 'null'
+        rto_rate:
+          type:
+          - number
+          - 'null'
+        labels:
+          type: array
+          items:
+            type: string
+            enum:
+            - cheapest
+            - fastest
+            - best_performing
+            - recommended
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        error:
+          type:
+          - string
+          - 'null'
+    RateComparison:
+      type: object
+      required:
+      - id
+      - quotes
+      properties:
+        id:
+          type: string
+          format: uuid
+        actual_weight_g:
+          type: integer
+        volumetric_weight_g:
+          type: integer
+        quotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RateQuote'
+    ShipmentCreate:
+      type: object
+      required:
+      - order_id
+      - warehouse_id
+      - packages
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackageInput'
+          minItems: 1
+        rate_quote_id:
+          type: string
+          format: uuid
+          description: Book this quote. Leave out to let allocation rules decide.
+        courier_service_id:
+          type: string
+          format: uuid
+        override_reason:
+          type: string
+          description: Needed when you choose a courier against the rules.
+        book:
+          type: boolean
+          default: false
+          description: true queues the booking at once.
+        eway_bill_number:
+          type: string
+    Shipment:
+      type: object
+      required:
+      - id
+      - number
+      - status
+      - order_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        order_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        courier_service_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        direction:
+          type: string
+          enum:
+          - forward
+          - reverse
+          - exchange
+        status:
+          type: string
+          enum:
+          - draft
+          - booking
+          - booking_unknown
+          - booked
+          - booking_failed
+          - pickup_scheduled
+          - picked_up
+          - in_transit
+          - out_for_delivery
+          - ndr
+          - delivered
+          - rto_initiated
+          - rto_in_transit
+          - rto_delivered
+          - cancel_requested
+          - cancelled
+          - lost
+          - damaged
+          description: booked appears only after the courier confirms. booking_unknown means the courier did not answer clearly; Auxoraship is checking and will not
+            book again until it knows.
+        awb_numbers:
+          type: array
+          items:
+            type: string
+        tracking_url:
+          type:
+          - string
+          - 'null'
+        provider_confirmed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        payment_method:
+          type: string
+          enum:
+          - prepaid
+          - cod
+        cod_amount_minor:
+          type: integer
+        currency:
+          type: string
+        promised_delivery_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        packages:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackageInput'
+        booking_error:
+          type:
+          - object
+          - 'null'
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+    Job:
+      type: object
+      description: A bulk or slow task.
+      required:
+      - id
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - completed
+          - partly_failed
+          - failed
+        total:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              reference:
+                type: string
+              status:
+                type: string
+              shipment_id:
+                type:
+                - string
+                - 'null'
+                format: uuid
+              error:
+                type:
+                - string
+                - 'null'
+    TrackingEvent:
+      type: object
+      required:
+      - canonical_status
+      - occurred_at
+      - source
+      properties:
+        canonical_status:
+          type: string
+        provider_status:
+          type: string
+        location:
+          type:
+          - string
+          - 'null'
+        remarks:
+          type:
+          - string
+          - 'null'
+        occurred_at:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum:
+          - webhook
+          - poll
+          - manual
+    Tracking:
+      type: object
+      required:
+      - awb_number
+      - status
+      - events
+      properties:
+        awb_number:
+          type: string
+        status:
+          type: string
+        courier_name:
+          type: string
+        promised_delivery_on:
+          type:
+          - string
+          - 'null'
+          format: date
+        last_checked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrackingEvent'
+    Document:
+      type: object
+      required:
+      - id
+      - type
+      - url
+      - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - label
+          - invoice
+          - manifest
+          - pod
+          - customs
+          - other
+        url:
+          type: string
+          format: uri
+        source:
+          type: string
+          enum:
+          - provider
+          - auxoraship
+        expires_at:
+          type: string
+          format: date-time
+    PickupCreate:
+      type: object
+      required:
+      - warehouse_id
+      - integration_account_id
+      - pickup_date
+      - shipment_ids
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        integration_account_id:
+          type: string
+          format: uuid
+        pickup_date:
+          type: string
+          format: date
+        slot_start:
+          type: string
+        slot_end:
+          type: string
+        shipment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    Pickup:
+      type: object
+      required:
+      - id
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - requested
+          - confirmed
+          - failed
+          - completed
+          - missed
+          - cancelled
+        pickup_date:
+          type: string
+          format: date
+        provider_pickup_id:
+          type:
+          - string
+          - 'null'
+        expected_packages:
+          type: integer
+    Manifest:
+      type: object
+      required:
+      - id
+      - number
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - closed
+          - handed_over
+        shipment_count:
+          type: integer
+        document:
+          $ref: '#/components/schemas/Document'
+    ManifestCreate:
+      type: object
+      required:
+      - warehouse_id
+      - integration_account_id
+      - shipment_ids
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        integration_account_id:
+          type: string
+          format: uuid
+        shipment_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    NdrCase:
+      type: object
+      required:
+      - id
+      - shipment_id
+      - reason
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        shipment_id:
+          type: string
+          format: uuid
+        case_number:
+          type: string
+        reason:
+          type: string
+          enum:
+          - customer_unavailable
+          - refused
+          - address_issue
+          - phone_unreachable
+          - cod_not_ready
+          - reschedule
+          - out_of_area
+          - other
+        provider_reason:
+          type:
+          - string
+          - 'null'
+        attempt_count:
+          type: integer
+        status:
+          type: string
+          enum:
+          - open
+          - awaiting_customer
+          - action_sent
+          - resolved
+          - converted_to_rto
+        respond_by:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        allowed_actions:
+          type: array
+          items:
+            type: string
+            enum:
+            - reattempt
+            - reschedule
+            - update_address
+            - update_phone
+            - return_to_origin
+            - contact_customer
+          description: Only what this courier supports.
+    NdrActionCreate:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          type: string
+          enum:
+          - reattempt
+          - reschedule
+          - update_address
+          - update_phone
+          - return_to_origin
+          - contact_customer
+        reschedule_on:
+          type: string
+          format: date
+        address:
+          $ref: '#/components/schemas/Address'
+        phone:
+          type: string
+        note:
+          type: string
+    NdrAction:
+      type: object
+      required:
+      - id
+      - action
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
+          - sent
+          - accepted
+          - rejected
+          - unsupported
+        provider_response:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+    Rto:
+      type: object
+      required:
+      - id
+      - shipment_id
+      - initiated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        shipment_id:
+          type: string
+          format: uuid
+        reason:
+          type:
+          - string
+          - 'null'
+        initiated_at:
+          type: string
+          format: date-time
+        delivered_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        stock_result:
+          type:
+          - string
+          - 'null'
+    ReturnCreate:
+      type: object
+      required:
+      - order_id
+      - type
+      - items
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - return
+          - exchange
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - order_item_id
+            - quantity
+            - reason_code
+            properties:
+              order_item_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+              reason_code:
+                type: string
+              reason_text:
+                type: string
+        pickup_address:
+          $ref: '#/components/schemas/Address'
+    Return:
+      type: object
+      required:
+      - id
+      - number
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        order_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - return
+          - exchange
+        status:
+          type: string
+          enum:
+          - requested
+          - approved
+          - rejected
+          - pickup_booked
+          - in_transit
+          - received
+          - inspected
+          - closed
+        refund_status:
+          type: string
+          enum:
+          - none
+          - pending
+          - processed
+          - failed
+        reverse_shipment_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    InspectionCreate:
+      type: object
+      required:
+      - return_item_id
+      - result
+      - disposition
+      - quantity
+      properties:
+        return_item_id:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum:
+          - pass
+          - fail
+          - partial
+        disposition:
+          type: string
+          enum:
+          - restock
+          - repair
+          - scrap
+          - send_back
+        quantity:
+          type: integer
+        photo_keys:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+    Product:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        brand:
+          type:
+          - string
+          - 'null'
+        category:
+          type:
+          - string
+          - 'null'
+        hsn_code:
+          type: string
+        tax_rate_bp:
+          type: integer
+        skus:
+          type: array
+          items:
+            $ref: '#/components/schemas/Sku'
+    Sku:
+      type: object
+      required:
+      - code
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        barcode:
+          type:
+          - string
+          - 'null'
+        weight_g:
+          type: integer
+        length_mm:
+          type: integer
+        width_mm:
+          type: integer
+        height_mm:
+          type: integer
+    Warehouse:
+      type: object
+      required:
+      - code
+      - name
+      - line1
+      - city
+      - state
+      - postal_code
+      - country
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        contact_name:
+          type: string
+        phone:
+          type: string
+        line1:
+          type: string
+        line2:
+          type:
+          - string
+          - 'null'
+        city:
+          type: string
+        state:
+          type: string
+        postal_code:
+          type: string
+        country:
+          type: string
+        gstin:
+          type:
+          - string
+          - 'null'
+        cutoff_time:
+          type:
+          - string
+          - 'null'
+        is_active:
+          type: boolean
+    InventoryLevel:
+      type: object
+      required:
+      - sku_id
+      - location_id
+      - on_hand
+      - reserved
+      - available
+      properties:
+        sku_id:
+          type: string
+          format: uuid
+        sku_code:
+          type: string
+        warehouse_id:
+          type: string
+          format: uuid
+        location_id:
+          type: string
+          format: uuid
+        on_hand:
+          type: integer
+        reserved:
+          type: integer
+        damaged:
+          type: integer
+        available:
+          type: integer
+    InventoryAdjustment:
+      type: object
+      required:
+      - location_id
+      - sku_id
+      - quantity
+      - reason
+      properties:
+        location_id:
+          type: string
+          format: uuid
+        sku_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          description: Positive adds stock, negative removes it.
+        reason:
+          type: string
+          enum:
+          - receipt
+          - sale
+          - return
+          - transfer_in
+          - transfer_out
+          - adjustment
+          - damage
+        note:
+          type: string
+    Scan:
+      type: object
+      required:
+      - warehouse_id
+      - stage
+      - barcode
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        stage:
+          type: string
+          enum:
+          - receive
+          - pick
+          - pack
+          - dispatch
+          - return
+        barcode:
+          type: string
+    ScanResult:
+      type: object
+      required:
+      - result
+      properties:
+        result:
+          type: string
+          enum:
+          - match
+          - mismatch
+          - unknown
+          - duplicate
+        package_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        message:
+          type: string
+    StockTransferCreate:
+      type: object
+      required:
+      - from_warehouse_id
+      - to_warehouse_id
+      - items
+      properties:
+        from_warehouse_id:
+          type: string
+          format: uuid
+        to_warehouse_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - sku_id
+            - quantity
+            properties:
+              sku_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+    StockTransfer:
+      type: object
+      required:
+      - id
+      - number
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          type: string
+          enum:
+          - draft
+          - in_transit
+          - received
+          - cancelled
+    Connector:
+      type: object
+      required:
+      - code
+      - name
+      - kind
+      - status
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - channel
+          - aggregator
+          - courier
+          - file
+          - custom
+        status:
+          type: string
+          enum:
+          - planned
+          - beta
+          - live
+          - suspended
+          - retired
+        capabilities:
+          type: array
+          items:
+            type: object
+            required:
+            - capability
+            - support
+            properties:
+              capability:
+                type: string
+              support:
+                type: string
+                enum:
+                - supported
+                - partial
+                - manual
+                - not_available
+                - unverified
+              evidence_url:
+                type:
+                - string
+                - 'null'
+              verified_at:
+                type:
+                - string
+                - 'null'
+                format: date
+              notes:
+                type:
+                - string
+                - 'null'
+    IntegrationCreate:
+      type: object
+      required:
+      - connector_code
+      - label
+      - environment
+      properties:
+        connector_code:
+          type: string
+        label:
+          type: string
+        environment:
+          type: string
+          enum:
+          - sandbox
+          - live
+        credentials:
+          type: object
+          additionalProperties:
+            type: string
+          writeOnly: true
+          description: Never returned after saving.
+        settings:
+          type: object
+          additionalProperties: true
+    Integration:
+      type: object
+      required:
+      - id
+      - connector_code
+      - label
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        connector_code:
+          type: string
+        label:
+          type: string
+        environment:
+          type: string
+          enum:
+          - sandbox
+          - live
+        status:
+          type: string
+          enum:
+          - pending
+          - active
+          - error
+          - disabled
+          - revoked
+        last_success_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_error:
+          type:
+          - string
+          - 'null'
+    ConnectionTest:
+      type: object
+      required:
+      - succeeded
+      properties:
+        succeeded:
+          type: boolean
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              passed:
+                type: boolean
+              message:
+                type: string
+    CustomConnector:
+      type: object
+      required:
+      - id
+      - name
+      - kind
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - channel
+          - courier
+          - erp
+          - other
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - disabled
+        latest_version:
+          type: integer
+    CustomConnectorVersion:
+      type: object
+      required:
+      - base_url
+      - auth_type
+      - operations
+      properties:
+        base_url:
+          type: string
+          format: uri
+          pattern: ^https://
+        auth_type:
+          type: string
+          enum:
+          - none
+          - api_key
+          - basic
+          - bearer
+          - oauth2
+        operations:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - method
+            - path
+            properties:
+              name:
+                type: string
+              method:
+                type: string
+                enum:
+                - GET
+                - POST
+                - PUT
+                - PATCH
+                - DELETE
+              path:
+                type: string
+              headers:
+                type: object
+                additionalProperties: true
+              request_mapping:
+                type: object
+                additionalProperties: true
+              response_mapping:
+                type: object
+                additionalProperties: true
+        webhook_mapping:
+          type: object
+          additionalProperties: true
+    LedgerEntry:
+      type: object
+      required:
+      - journal_id
+      - account_code
+      - amount_minor
+      - currency
+      properties:
+        journal_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        account_code:
+          type: string
+        amount_minor:
+          type: integer
+        currency:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+        source_type:
+          type: string
+        source_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    Wallet:
+      type: object
+      required:
+      - integration_account_id
+      - currency
+      properties:
+        id:
+          type: string
+          format: uuid
+        integration_account_id:
+          type: string
+          format: uuid
+        provider_name:
+          type: string
+        provider_balance_minor:
+          type:
+          - integer
+          - 'null'
+        provider_balance_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ledger_balance_minor:
+          type: integer
+        currency:
+          type: string
+    CourierInvoice:
+      type: object
+      required:
+      - id
+      - invoice_number
+      - status
+      - total_minor
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        integration_account_id:
+          type: string
+          format: uuid
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+        total_minor:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+          enum:
+          - imported
+          - matching
+          - matched
+          - disputed
+          - approved
+          - paid
+        matched_lines:
+          type: integer
+        mismatched_lines:
+          type: integer
+    WeightDiscrepancy:
+      type: object
+      required:
+      - id
+      - shipment_id
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        shipment_id:
+          type: string
+          format: uuid
+        awb_number:
+          type: string
+        declared_weight_g:
+          type: integer
+        charged_weight_g:
+          type: integer
+        difference_minor:
+          type: integer
+        status:
+          type: string
+          enum:
+          - open
+          - accepted
+          - disputed
+          - won
+          - lost
+        dispute_by:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    DisputeCreate:
+      type: object
+      required:
+      - claimed_minor
+      - note
+      properties:
+        claimed_minor:
+          type: integer
+        note:
+          type: string
+        evidence_keys:
+          type: array
+          items:
+            type: string
+    Dispute:
+      type: object
+      required:
+      - id
+      - number
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        claimed_minor:
+          type: integer
+        settled_minor:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - open
+          - submitted
+          - accepted
+          - partly_accepted
+          - rejected
+          - closed
+    CodRemittance:
+      type: object
+      required:
+      - id
+      - provider_reference
+      - status
+      - net_minor
+      properties:
+        id:
+          type: string
+          format: uuid
+        integration_account_id:
+          type: string
+          format: uuid
+        provider_reference:
+          type: string
+        bank_utr:
+          type:
+          - string
+          - 'null'
+        remitted_on:
+          type: string
+          format: date
+        gross_minor:
+          type: integer
+        deductions_minor:
+          type: integer
+        net_minor:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+          enum:
+          - imported
+          - matched
+          - partly_matched
+          - disputed
+          - closed
+    TaxInvoice:
+      type: object
+      required:
+      - id
+      - number
+      - total_minor
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        financial_year:
+          type: string
+        type:
+          type: string
+          enum:
+          - tax_invoice
+          - credit_note
+          - platform_invoice
+        order_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        issued_on:
+          type: string
+          format: date
+        taxable_minor:
+          type: integer
+        cgst_minor:
+          type: integer
+        sgst_minor:
+          type: integer
+        igst_minor:
+          type: integer
+        total_minor:
+          type: integer
+        document:
+          $ref: '#/components/schemas/Document'
+    RefundCreate:
+      type: object
+      required:
+      - order_id
+      - amount_minor
+      - currency
+      - method
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        return_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          minimum: 1
+        currency:
+          type: string
+        method:
+          type: string
+    Refund:
+      type: object
+      required:
+      - id
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - processed
+          - failed
+        external_reference:
+          type:
+          - string
+          - 'null'
+    ReconciliationCreate:
+      type: object
+      required:
+      - type
+      - period_start
+      - period_end
+      properties:
+        type:
+          type: string
+          enum:
+          - cod
+          - freight
+          - wallet
+          - orders
+          - tracking
+        integration_account_id:
+          type: string
+          format: uuid
+        period_start:
+          type: string
+          format: date
+        period_end:
+          type: string
+          format: date
+    Reconciliation:
+      type: object
+      required:
+      - id
+      - type
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - cod
+          - freight
+          - wallet
+          - orders
+          - tracking
+        status:
+          type: string
+          enum:
+          - running
+          - completed
+          - failed
+        matched_count:
+          type: integer
+        mismatch_count:
+          type: integer
+        difference_minor:
+          type: integer
+    AllocationRule:
+      type: object
+      required:
+      - name
+      - priority
+      - conditions
+      - strategy
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        priority:
+          type: integer
+        conditions:
+          type: object
+          additionalProperties: true
+        strategy:
+          type: string
+          enum:
+          - cheapest
+          - fastest
+          - best_performing
+          - recommended
+          - fixed
+        courier_service_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        max_price_minor:
+          type:
+          - integer
+          - 'null'
+        is_active:
+          type: boolean
+    AutomationRule:
+      type: object
+      required:
+      - name
+      - trigger_event
+      - definition
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        trigger_event:
+          type: string
+        priority:
+          type: integer
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - paused
+        version:
+          type: integer
+        definition:
+          type: object
+          required:
+          - conditions
+          - actions
+          properties:
+            conditions:
+              type: object
+              additionalProperties: true
+            actions:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+    AutomationRun:
+      type: object
+      required:
+      - id
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        status:
+          type: string
+          enum:
+          - running
+          - waiting
+          - succeeded
+          - skipped
+          - failed
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              step_key:
+                type: string
+              type:
+                type: string
+              status:
+                type: string
+              error:
+                type:
+                - string
+                - 'null'
+        created_at:
+          type: string
+          format: date-time
+    WebhookSubscriptionCreate:
+      type: object
+      required:
+      - url
+      - topics
+      properties:
+        url:
+          type: string
+          format: uri
+          pattern: ^https://
+        topics:
+          type: array
+          items:
+            type: string
+    WebhookSubscription:
+      type: object
+      required:
+      - id
+      - url
+      - topics
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        topics:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+          - disabled
+        signing_secret:
+          type: string
+          description: Only in the create and rotate answers.
+    WebhookDelivery:
+      type: object
+      required:
+      - id
+      - event_id
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        event_type:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - delivering
+          - delivered
+          - retrying
+          - dead
+        attempts:
+          type: integer
+        next_attempt_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_response_status:
+          type:
+          - integer
+          - 'null'
+    ApiKeyCreate:
+      type: object
+      required:
+      - api_client_id
+      - scopes
+      properties:
+        api_client_id:
+          type: string
+          format: uuid
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+    ApiKey:
+      type: object
+      required:
+      - id
+      - prefix
+      - scopes
+      properties:
+        id:
+          type: string
+          format: uuid
+        prefix:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        last_used_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        key:
+          type: string
+          description: The full key. Shown once, in the create answer only.
+    ApiUsage:
+      type: object
+      required:
+      - date
+      - route
+      - request_count
+      properties:
+        date:
+          type: string
+          format: date
+        route:
+          type: string
+        request_count:
+          type: integer
+        error_count:
+          type: integer
+        p95_ms:
+          type: integer
+    ImportCreate:
+      type: object
+      required:
+      - type
+      - file_key
+      properties:
+        type:
+          type: string
+          enum:
+          - orders
+          - products
+          - inventory
+          - rate_card
+          - courier_invoice
+          - cod_remittance
+        file_key:
+          type: string
+        mapping:
+          type: object
+          additionalProperties: true
+    Prediction:
+      type: object
+      required:
+      - type
+      - subject_id
+      - model_version
+      - reasons
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - courier_recommendation
+          - rto_risk
+          - delay
+          - cod_fraud
+          - address_anomaly
+          - cost_anomaly
+        subject_type:
+          type: string
+        subject_id:
+          type: string
+          format: uuid
+        score:
+          type:
+          - number
+          - 'null'
+        label:
+          type:
+          - string
+          - 'null'
+        reasons:
+          type: array
+          items:
+            type: string
+        model_version:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    AnalyticsQuestion:
+      type: object
+      required:
+      - question
+      properties:
+        question:
+          type: string
+    AnalyticsAnswer:
+      type: object
+      required:
+      - answer
+      properties:
+        answer:
+          type: string
+        metric_query:
+          type: object
+          additionalProperties: true
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        as_of:
+          type: string
+          format: date-time
+    ReportCreate:
+      type: object
+      required:
+      - type
+      - filters
+      properties:
+        type:
+          type: string
+        filters:
+          type: object
+          additionalProperties: true
+    AuditLog:
+      type: object
+      required:
+      - id
+      - action
+      - actor_type
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          type: string
+        actor_type:
+          type: string
+          enum:
+          - user
+          - api_client
+          - system
+          - automation
+          - support
+        actor_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        subject_type:
+          type: string
+        subject_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    Ids:
+      type: object
+      required:
+      - ids
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 1000
+    Event:
+      type: object
+      description: Envelope of every webhook.
+      required:
+      - id
+      - type
+      - version
+      - occurred_at
+      - tenant_id
+      - aggregate
+      - sequence
+      - data
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        version:
+          type: integer
+        occurred_at:
+          type: string
+          format: date-time
+        tenant_id:
+          type: string
+          format: uuid
+        aggregate:
+          type: object
+          required:
+          - type
+          - id
+          properties:
+            type:
+              type: string
+            id:
+              type: string
+              format: uuid
+        sequence:
+          type: integer
+          description: Goes up by one for each event of the same aggregate. Ignore an event with a lower number than the last one you handled.
+        data:
+          type: object
+          additionalProperties: true

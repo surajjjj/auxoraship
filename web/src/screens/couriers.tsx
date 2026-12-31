@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { api, useGet, type Row } from "@/lib/api";
-import { day, kg, label, money, num, pct, today } from "@/lib/format";
+import { day, kg, label, money, today } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Act, Button, Card, Chip, Empty, Form, Head, Load, Modal, Note, Tabs, TestTag, form, open, toast, type Field, type Option } from "@/ui/kit";
+import { Act, Button, Card, Chip, Empty, Form, Head, Load, Modal, Note, Tabs, TestTag, form, open, type Field, type Option } from "@/ui/kit";
 import { DataTable, chipCol, opts } from "@/ui/table";
 import { Packs, Quotes, type Pack } from "@/ui/booking";
 import { Conditions, conditionText } from "@/ui/conditions";
@@ -73,4 +73,3 @@ function TryCard({ card, close }: { card: Row; close: () => void }) {
   return <Modal title={`Try ${card.name}`} onClose={close}><Form keep button="Calculate" initial={{ direction: "forward", weight_g: 500 }} fields={[{ name: "from", label: "From pincode", required: true, half: true }, { name: "to", label: "To pincode", required: true, half: true }, { name: "weight_g", label: "Weight (g)", type: "number", required: true, half: true }, { name: "cod_minor", label: "COD amount", type: "money", half: true }, { name: "direction", label: "Direction", type: "select", options: opts("forward reverse rto"), required: true }]} submit={(v) => api(`rate-cards/${card.id}/try`, "POST", { ...v, cod_minor: v.cod_minor ?? 0 }, true)} onDone={set} />
     {r && (r.price ? <Note t="ok">Zone {r.zone}: <b>{money(r.price.total_minor)}</b> (freight {money(r.price.freight_minor)}, COD {money(r.price.cod_minor)}, extra {money(r.price.surcharge_minor)}, GST {money(r.price.tax_minor)})</Note> : <Note t="warn">This card has no price for zone {r.zone}.</Note>)}</Modal>;
 }
-export { toast, num, pct };

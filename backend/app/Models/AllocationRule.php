@@ -23,6 +23,12 @@ class AllocationRule extends TenantModel
         'updated_at' => 'immutable_datetime',
     ];
 
+    /** No conditions means {} in JSON, not []. */
+    public function toArray(): array
+    {
+        return ['conditions' => (object) ($this->conditions ?? [])] + parent::toArray();
+    }
+
     public function allocationDecisionsByRule(): HasMany
     {
         return $this->hasMany(AllocationDecision::class, 'rule_id');
