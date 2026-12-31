@@ -7,12 +7,15 @@ use App\Modules\Connectors\Catalogue;
 use App\Modules\Connectors\PlatformApps;
 use App\Modules\Connectors\Vault;
 use App\Modules\Platform\Housekeeping;
+use App\Modules\Platform\TenantSetup;
 use App\Modules\Tracking\Tracker;
 use App\Support\Tenancy;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** One company's error must not stop the others. */
 $each = fn (Closure $work) => fn () => Tenancy::each(function () use ($work) {
@@ -71,6 +74,22 @@ Artisan::command('auxoraship:rewrap', function () {
     $n += PlatformApps::rewrap();
     $this->info("$n secrets now use the newest key.");
 })->purpose('After adding a new CREDENTIAL_KEYS entry: move all stored secrets to it');
+
+Artisan::command('auxoraship:company {name} {email} {--person=Owner} {--staff}', function (TenantSetup $setup) {
+    $email = strtolower($this->argument('email'));
+    if (validator(['email' => $email], ['email' => 'required|email:rfc'])->fails() || User::whereRaw('lower(email) = ?', [$email])->exists()) {
+        $this->error('This email is not valid or already has an account.');
+
+        return 1;
+    }
+    $password = Str::password(20, symbols: false);
+    $u = User::create(['email' => $email, 'full_name' => $this->option('person'), 'password_hash' => Hash::make($password)]);
+    $setup->create($this->argument('name'), $u);
+    if ($this->option('staff')) {
+        $this->call('auxoraship:platform-admin', ['email' => $email]);
+    }
+    $this->info("The company is ready. Sign in as $email with this password and change it under your profile: $password");
+})->purpose('Make a company and its owner while sign-up is closed');
 
 Artisan::command('auxoraship:platform-admin {email} {--remove}', function () {
     $u = User::whereRaw('lower(email) = ?', [strtolower($this->argument('email'))])->first();

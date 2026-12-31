@@ -82,6 +82,17 @@ export function Orders() {
 
 const what = (h: Row) => h.event_type === "status_changed" || h.to_status ? `${label(h.event_type)}${h.to_status ? `: ${label(h.to_status)}` : ""}` : label(h.event_type);
 
+const ANSWER: Record<string, [string, "ok" | "warn" | "bad" | "mute"]> = { waiting: ["Waiting for the buyer", "warn"], confirmed: ["Confirmed", "ok"], declined: ["The buyer said no", "bad"], no_answer: ["No answer", "bad"], closed: ["Not needed any more", "mute"] };
+function CodAnswer({ d, write }: { d: Row; write: boolean }) {
+  const c = d.cod_confirmation; const act = (action: string) => () => api(`orders/${d.id}/cod-confirmation`, "POST", { action });
+  const failed = c.messages.find((m: Row) => m.status !== "queued" && m.error);
+  return <Card title="Does the buyer want it?" actions={<Chip t={ANSWER[c.status][1]}>{ANSWER[c.status][0]}</Chip>}>
+    <p>{c.answered_at ? `${c.answered_by === "buyer" ? "The buyer answered" : "Your team wrote down the answer"} on ${time(c.answered_at)}.` : c.url ? <>Cash on delivery {money(c.amount_minor, d.currency)}. {c.sent_count ? `Asked ${c.sent_count === 1 ? "once" : `${c.sent_count} times`}, last on ${time(c.last_sent_at)}.` : "The question has not been sent yet."} {c.status === "waiting" && `Waits until ${time(c.expires_at)}.`}</> : "Someone released or cancelled the order without an answer."}</p>
+    {c.url && !c.sent_count && failed && <Note t="warn">{failed.error} Copy the link and send it yourself, or call the buyer.</Note>}
+    {c.url && write && <div className="actions" style={{ marginTop: 10 }}><Button small onClick={async () => { await navigator.clipboard.writeText(c.url); toast("The link is copied"); }}>Copy the link</Button>{c.status === "waiting" && <Act small run={act("send")} done="The question is sent">Send again</Act>}<Act small run={act("yes")} done="The order is confirmed">Buyer said yes on the phone</Act><Act small kind="danger" ask="This cancels the order." run={act("no")} done="The order is cancelled">Buyer said no</Act></div>}
+  </Card>;
+}
+
 function Order({ id, close }: { id: string; close: () => void }) {
   const o = useGet(`orders/${id}`); const me = useMe(); const d = o.data;
   const write = me.can("orders:write");
@@ -97,6 +108,7 @@ function Order({ id, close }: { id: string; close: () => void }) {
   </>}>
     <Load of={o}>{(d) => <>
       {d.address_issues?.map((x: Row | string, i: number) => <Note key={i} t="warn">{typeof x === "string" ? x : x.message}</Note>)}
+      {d.cod_confirmation && <CodAnswer d={d} write={write} />}
       <Card title="Deliver to"><p>{d.shipping_address.name}, {d.shipping_address.phone ?? "no phone"}<br />{[d.shipping_address.line1, d.shipping_address.line2, d.shipping_address.landmark].filter(Boolean).join(", ")}<br />{d.shipping_address.city}, {d.shipping_address.state} {d.shipping_address.postal_code}{d.shipping_address.country !== "IN" && <><br /><b>{country(d.shipping_address.country)}</b></>}</p></Card>
       <Card title="Products"><table className="mini"><thead><tr><th>Product</th><th className="num">Pieces</th><th className="num">Price</th><th className="num">Total</th></tr></thead><tbody>{d.items.map((i: Row) => <tr key={i.id}><td>{i.name}<small>{i.sku ?? "No SKU"} · {i.weight_g ? kg(i.weight_g) : "weight not known"}{i.returned_quantity ? ` · ${i.returned_quantity} returned` : ""}</small></td><td className="num">{i.quantity}</td><td className="num">{money(i.unit_price_minor)}</td><td className="num">{money(i.total_minor)}</td></tr>)}</tbody></table>
         <KV items={[["Shipping", money(d.shipping_minor)], ["Discount", money(d.discount_minor)], ["Total", <b key="t">{money(d.total_minor, d.currency)}</b>], ["Payment", `${label(d.payment_method)}, ${label(d.payment_status).toLowerCase()}`], ["Cash to collect", d.cod_amount_minor ? money(d.cod_amount_minor) : undefined], ["GSTIN of the buyer", d.buyer_gstin || undefined], ["Store", d.channel_name], ["Placed", time(d.placed_at)], ["Tags", d.tags.join(", ") || undefined], ["Note", d.notes || undefined]]} /></Card>

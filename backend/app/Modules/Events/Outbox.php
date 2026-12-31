@@ -12,7 +12,7 @@ final class Outbox
 {
     /** The same names as in the public API document. */
     public const TYPES = [
-        'order.created', 'order.updated', 'order.held', 'order.cancelled', 'order.fulfillment_synced', 'order.sync_failed',
+        'order.created', 'order.updated', 'order.held', 'order.cancelled', 'order.cod_confirmed', 'order.cod_declined', 'order.fulfillment_synced', 'order.sync_failed',
         'shipment.created', 'shipment.booked', 'shipment.booking_failed', 'shipment.booking_unknown', 'shipment.cancelled', 'shipment.cancel_failed', 'shipment.label_ready', 'shipment.exception_opened',
         'pickup.confirmed', 'pickup.failed', 'pickup.missed', 'manifest.closed',
         'tracking.picked_up', 'tracking.in_transit', 'tracking.out_for_delivery', 'tracking.delivered', 'tracking.delayed',

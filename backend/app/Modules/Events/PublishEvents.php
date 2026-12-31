@@ -11,6 +11,7 @@ use App\Modules\Automation\Engine;
 use App\Modules\Automation\RunAutomation;
 use App\Modules\Intelligence\Scorer;
 use App\Modules\Notifications\Notifier;
+use App\Modules\Orders\CodConfirm;
 use App\Support\TenantJob;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,9 @@ final class PublishEvents extends TenantJob implements ShouldBeUniqueUntilProces
             // Scores come first, so that rules can use them.
             if ($e->event_type === 'order.created' && ($o = Order::find($e->aggregate_id))) {
                 Scorer::order($o);
+                CodConfirm::consider($o->refresh());
+            } elseif ($e->event_type === 'order.updated' && ($o = Order::find($e->aggregate_id))) {
+                CodConfirm::changed($o);
             } elseif ($e->event_type === 'shipment.booked' && ($s = Shipment::find($e->aggregate_id))) {
                 Scorer::shipment($s);
             }

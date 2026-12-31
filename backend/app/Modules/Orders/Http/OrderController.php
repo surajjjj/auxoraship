@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\SalesChannel;
 use App\Models\Warehouse;
+use App\Modules\Orders\CodConfirm;
 use App\Modules\Orders\OrderIngestor;
 use App\Modules\Orders\OrderService;
 use App\Modules\Orders\OrderView;
@@ -107,6 +108,20 @@ final class OrderController
     public function release(string $id)
     {
         OrderService::release(Scope::orders()->findOrFail($id));
+
+        return $this->show($id);
+    }
+
+    /** Send the question again, or write down what the buyer said on the phone. */
+    public function codConfirmation(Request $r, string $id)
+    {
+        $do = $r->validate(['action' => 'required|in:send,yes,no'])['action'];
+        $o = Scope::orders()->findOrFail($id);
+        if ($do !== 'send') {
+            CodConfirm::answer($o, $do === 'yes', 'team');
+        } elseif (! array_filter($sent = CodConfirm::send($o), fn ($n) => $n->status === 'queued')) {
+            throw Problem::conflict('not_sent', ($sent ? $sent[0]->error : 'No way to send is switched on.').' Copy the link and send it yourself.');
+        }
 
         return $this->show($id);
     }

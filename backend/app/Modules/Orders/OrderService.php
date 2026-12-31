@@ -56,6 +56,7 @@ final class OrderService
             throw Problem::conflict('not_on_hold', 'This order is not on hold.');
         }
         DB::transaction(function () use ($o, $source) {
+            CodConfirm::close($o);
             $o->update(['status' => 'new']);
             self::settle($o);
             OrderIngestor::event($o, 'released', 'on_hold', $o->status, $source);
@@ -76,6 +77,7 @@ final class OrderService
             foreach (Shipment::where('order_id', $o->id)->whereIn('status', ['draft', 'booking_failed'])->get() as $s) {
                 ShipmentService::dropDraft($s);
             }
+            CodConfirm::close($o);
             Stock::release($o);
             $from = $o->status;
             $o->update(['status' => 'cancelled', 'cancelled_at' => now()]);

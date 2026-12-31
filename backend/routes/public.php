@@ -28,4 +28,6 @@ Route::post('public/connect/woocommerce', [OneClickController::class, 'woocommer
 
 Route::get('public/track/{token}', [PublicController::class, 'show'])->middleware('throttle:60,1');
 Route::post('public/track/{token}/ask', [PublicController::class, 'ask'])->middleware('throttle:6,1');
+Route::get('public/confirm/{token}', [PublicController::class, 'cod'])->middleware('throttle:60,1');
+Route::post('public/confirm/{token}', [PublicController::class, 'answerCod'])->middleware('throttle:10,1');
 Route::get('/', fn () => response()->json(['name' => 'Auxoraship API', 'version' => 'v1']));

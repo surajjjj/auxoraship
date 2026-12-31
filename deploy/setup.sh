@@ -56,8 +56,8 @@ MAIL_PASSWORD=
 MAIL_FROM_ADDRESS=no-reply@$domain
 MAIL_FROM_NAME=Auxoraship
 
-# Turn sign-up off after your own company exists, if nobody else should join.
-SIGNUP_ENABLED=true
+# Closed: only you make companies, with ./ax.sh auxoraship:company. Write true to let anyone sign up.
+SIGNUP_ENABLED=false
 TEST_COURIER_ENABLED=true
 ALLOW_PRIVATE_URLS=false
 BACKUP_DAYS=14

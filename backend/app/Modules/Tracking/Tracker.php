@@ -21,6 +21,7 @@ use App\Modules\Orders\OrderService;
 use App\Modules\Shipments\BookingService;
 use App\Modules\Shipments\ShipmentService;
 use App\Modules\Shipments\ShipmentView;
+use App\Support\PublicLink;
 use App\Support\Tenancy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -41,21 +42,13 @@ final class Tracker
 
     public static function token(string $shipmentId): string
     {
-        $raw = hex2bin(str_replace('-', '', Tenancy::require().$shipmentId));
-
-        return rtrim(strtr(base64_encode($raw.substr(hash_hmac('sha256', 'track'.$raw, config('auxoraship.hash_key'), true), 0, 10)), '+/', '-_'), '=');
+        return PublicLink::token('track', $shipmentId);
     }
 
     /** @return array{string, string}|null tenant and shipment */
     public static function open(string $token): ?array
     {
-        $b = base64_decode(strtr($token, '-_', '+/'), true);
-        if ($b === false || strlen($b) !== 42 || ! hash_equals(substr(hash_hmac('sha256', 'track'.substr($b, 0, 32), config('auxoraship.hash_key'), true), 0, 10), substr($b, 32))) {
-            return null;
-        }
-        $id = fn (string $x) => preg_replace('/^(.{8})(.{4})(.{4})(.{4})(.{12})$/', '$1-$2-$3-$4-$5', bin2hex($x));
-
-        return [$id(substr($b, 0, 16)), $id(substr($b, 16, 16))];
+        return PublicLink::open('track', $token);
     }
 
     public static function refresh(Awb $awb): Result

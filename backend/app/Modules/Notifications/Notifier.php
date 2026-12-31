@@ -8,6 +8,7 @@ use App\Models\Membership;
 use App\Models\MembershipRole;
 use App\Models\Notification;
 use App\Models\NotificationTemplate;
+use App\Models\Order;
 use App\Models\OutboxEvent;
 use App\Models\Role;
 use App\Models\Shipment;
@@ -88,12 +89,23 @@ final class Notifier
 
     public static function buyer(Shipment $s, string $code, array $extra = [], string $channel = 'email'): Notification
     {
-        $order = $s->order()->with('orderAddresses')->first();
+        return self::write($s->order()->with('orderAddresses')->first(), $code, $extra + ['courier' => $s->courierService?->name, 'tracking_url' => Tracker::publicUrl($s),
+            'cod_line' => $s->cod_amount_minor ? 'Please keep '.number_format($s->cod_amount_minor / 100, 2).' '.$s->currency.' ready.' : ''], $channel, $s);
+    }
+
+    /** A message about an order before it has a parcel. */
+    public static function order(Order $o, string $code, array $extra, string $channel): Notification
+    {
+        return self::write($o->load('orderAddresses'), $code, $extra + ['amount' => ($o->currency === 'INR' ? 'Rs ' : $o->currency.' ').number_format($o->cod_amount_minor / 100, 2)], $channel);
+    }
+
+    private static function write(Order $order, string $code, array $extra, string $channel, ?Shipment $s = null): Notification
+    {
         $customer = $order->customer_id ? Customer::find($order->customer_id) : null;
-        $t = NotificationTemplate::where('code', $code)->where('channel', $channel)->first();
+        $find = fn () => NotificationTemplate::where('code', $code)->where('channel', $channel)->first();
+        $t = $find() ?? tap(null, fn () => Templates::seed()) ?? $find();
         $address = $order->orderAddresses->firstWhere('type', 'shipping');
-        $data = $extra + ['order_number' => $order->order_number, 'name' => $address?->name, 'brand' => Tenant::find(Tenancy::require())->name, 'courier' => $s->courierService?->name, 'tracking_url' => Tracker::publicUrl($s),
-            'cod_line' => $s->cod_amount_minor ? 'Please keep '.number_format($s->cod_amount_minor / 100, 2).' '.$s->currency.' ready.' : ''];
+        $data = $extra + ['order_number' => $order->order_number, 'name' => $address?->name, 'brand' => Tenant::find(Tenancy::require())->name];
         $email = $channel === 'email';
         $to = $email ? $customer?->email : $customer?->phone_e164;
         $problem = match (true) {
@@ -103,7 +115,7 @@ final class Notifier
             ! $t || $t->status !== 'approved' || (! $email && ! $t->provider_template_id) => 'There is no approved template.',
             default => null,
         };
-        $n = Notification::create(['template_id' => $t?->id, 'customer_id' => $customer?->id, 'shipment_id' => $s->id, 'channel' => $channel, 'purpose' => 'transactional', 'status' => $problem ? 'suppressed' : 'queued', 'error' => $problem,
+        $n = Notification::create(['template_id' => $t?->id, 'customer_id' => $customer?->id, 'shipment_id' => $s?->id, 'order_id' => $order->id, 'channel' => $channel, 'purpose' => 'transactional', 'status' => $problem ? 'suppressed' : 'queued', 'error' => $problem,
             'recipient' => $to, 'title' => $t?->subject ? Templates::fill($t->subject, $data) : $code, 'body' => $t ? Templates::fill($t->body, $data) : null,
             'data' => $t && ! $email ? array_combine($w = Templates::words($t->body), array_map(fn ($k) => (string) ($data[$k] ?? ''), $w)) : null]);
         if (! $problem) {

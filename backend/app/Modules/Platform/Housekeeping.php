@@ -26,6 +26,7 @@ use App\Modules\Events\ProcessInbound;
 use App\Modules\Events\PublishEvents;
 use App\Modules\Files\PullFiles;
 use App\Modules\Finance\RunReconciliation;
+use App\Modules\Orders\CodConfirm;
 use App\Modules\Orders\PullOrders;
 use App\Modules\Shipments\BookingService;
 use App\Modules\Shipments\BookShipment;
@@ -73,6 +74,7 @@ final class Housekeeping
     /** Every hour: finds parcels and pickups that need a look. */
     public static function watch(): void
     {
+        CodConfirm::watch();
         foreach (Shipment::whereIn('status', ['booked', 'pickup_scheduled'])->where('is_test', false)->where('provider_confirmed_at', '<', now()->subDays(2))->lazyById(200) as $s) {
             if (! ShipmentException::where('shipment_id', $s->id)->where('type', 'pickup_delayed')->exists()) {
                 ShipmentService::exception($s, 'pickup_delayed', 'Booked more than two days ago and not picked up yet.');

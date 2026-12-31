@@ -86,7 +86,7 @@ final class Scorer
             $sign((bool) collect($bad)->first(fn ($i) => str_contains($i['message'], 'made up')), 0.3, 'The address looks made up.');
             $sign($c === null, 0.25, 'There is no valid phone number.');
             self::save('cod_fraud', 'orders', $o->id, $y, $signs, ['same_day' => $sameDay, 'names' => $names]);
-            if (Settings::get('hold_risky_cod') && $risk->score >= (float) Settings::get('risky_cod_score') && in_array($o->status, ['new', 'ready'], true)) {
+            if (Settings::get('hold_risky_cod') && Settings::get('cod_confirm.mode') === 'off' && $risk->score >= (float) Settings::get('risky_cod_score') && in_array($o->status, ['new', 'ready'], true)) {
                 OrderService::hold($o, 'RTO risk is high: '.($why[1] ?? $why[0]), 'risk score');
             }
         }

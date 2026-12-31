@@ -86,6 +86,21 @@ export function PublicTrack() {
   </>}</Load></div>;
 }
 
+/** A buyer says whether they still want a cash order. Opening the page changes nothing. */
+export function ConfirmCod() {
+  const { token } = useParams<{ token: string }>();
+  const o = useGet(`/public/confirm/${token}`); const [busy, setBusy] = useState(""); const [err, setErr] = useState("");
+  const say = async (answer: string) => { setBusy(answer); setErr(""); try { await api(`/public/confirm/${token}`, "POST", { answer }); } catch (e) { setErr((e as Error).message); } await o.reload(); setBusy(""); };
+  return <div className="track"><Load of={o}>{(d) => <><Card><p className="muted">{d.shop}</p><h1>{d.open ? "Do you want this order?" : d.cancelled ? "Your order is cancelled" : d.status === "confirmed" ? "Your order is confirmed" : "This order needs no answer any more"}</h1>
+    {err && <Note t="bad">{err}</Note>}
+    <p style={{ margin: "12px 0 4px" }}>Order <b>{d.order_number}</b>{d.city && <> to {d.city}</>}</p>
+    <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>{d.items.map((i: Row, n: number) => <li key={n}>{i.quantity} × {i.name}</li>)}</ul>
+    {!d.cancelled && <p>You pay <b>{money(d.cod_amount_minor, d.currency)}</b> in cash when it arrives.</p>}
+    {d.open ? <div className="answers"><Button kind="main" busy={busy === "yes"} disabled={!!busy} onClick={() => say("yes")}>Yes, send it</Button><Button kind="danger" busy={busy === "no"} disabled={!!busy} onClick={() => say("no")}>No, cancel the order</Button></div>
+      : d.status === "confirmed" && !d.cancelled && <div style={{ marginTop: 12 }}><Note t="ok">Thank you. The shop now prepares your parcel.</Note></div>}
+  </Card>{(d.support?.support_email || d.support?.support_phone) && <p className="under">Need help? {d.support.support_phone} {d.support.support_email}</p>}</>}</Load></div>;
+}
+
 /** Another company's app asks to use this company's data. */
 export function Consent() {
   const q = useSearchParams(); const p = q.toString();

@@ -27,7 +27,7 @@ use App\Support\Problem;
 final class Engine
 {
     public const TRIGGERS = [
-        'order.created' => 'A new order arrives', 'order.updated' => 'An order changes', 'shipment.booked' => 'A courier is booked', 'shipment.booking_failed' => 'A booking fails', 'shipment.exception_opened' => 'A shipment has a problem',
+        'order.created' => 'A new order arrives', 'order.updated' => 'An order changes', 'order.cod_confirmed' => 'The buyer confirms a COD order', 'shipment.booked' => 'A courier is booked', 'shipment.booking_failed' => 'A booking fails', 'shipment.exception_opened' => 'A shipment has a problem',
         'pickup.missed' => 'A pickup is missed', 'tracking.out_for_delivery' => 'A parcel is out for delivery', 'tracking.delivered' => 'A parcel is delivered', 'tracking.delayed' => 'A parcel is late', 'ndr.opened' => 'A delivery fails (NDR)', 'rto.initiated' => 'A parcel starts coming back (RTO)', 'return.requested' => 'A return is requested',
     ];
 
@@ -59,7 +59,7 @@ final class Engine
             if ($a['type'] === 'ndr_action' && ! in_array($a['action'], ['reattempt', 'return_to_origin', 'contact_customer'], true)) {
                 throw Problem::invalid("definition.actions.$k.action", 'Choose a new attempt, a return or an email to the buyer.');
             }
-            if (in_array($a['type'], ['notify_buyer', 'sms_buyer', 'whatsapp_buyer'], true) && ! isset(Templates::ALL[$a['template']])) {
+            if (in_array($a['type'], ['notify_buyer', 'sms_buyer', 'whatsapp_buyer'], true) && (! isset(Templates::ALL[$a['template']]) || in_array($a['template'], Templates::ORDER_ONLY, true))) {
                 throw Problem::invalid("definition.actions.$k.template", 'Unknown template.');
             }
         }

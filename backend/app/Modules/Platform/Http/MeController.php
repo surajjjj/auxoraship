@@ -55,6 +55,7 @@ final class MeController
             'settings.score_weights.*' => 'integer|min:0|max:100', 'settings.weight_tolerance_g' => 'integer|min:0|max:5000',
             'settings.default_package.*' => 'integer|min:1|max:1000000', 'settings.label_size' => 'in:A6,A4', 'settings.invoice_prefix' => 'string|max:10|regex:/^[A-Z0-9-]+$/',
             'settings.low_stock_at' => 'integer|min:0', 'settings.ndr_respond_hours' => 'integer|min:1|max:168', 'settings.hold_risky_cod' => 'boolean',
+            'settings.cod_confirm.mode' => 'in:off,risky,all', 'settings.cod_confirm.min_minor' => 'integer|min:0', 'settings.cod_confirm.hours' => 'integer|min:1|max:168', 'settings.cod_confirm.no_answer' => 'in:hold,cancel',
             'settings.risky_cod_score' => 'numeric|min:0|max:1', 'settings.sync_to_channel' => 'boolean', 'settings.notify_buyer.*' => 'boolean', 'settings.notify_sms.*' => 'boolean', 'settings.notify_whatsapp.*' => 'boolean',
             'settings.export.iec' => ['nullable', 'regex:/^[A-Z0-9]{10}$/'], 'settings.export.terms' => 'in:DAP,DDP', 'settings.export.lut' => 'nullable|string|max:40',
             'settings.brand.support_email' => 'nullable|email', 'settings.brand.support_phone' => 'nullable|string|max:20', 'settings.cod_remit_days' => 'integer|min:1|max:60',

@@ -48,6 +48,7 @@ $can('orders:read', function () {
 $can('orders:write', function () {
     Route::post('orders/{id}/hold', [Orders::class, 'hold']);
     Route::post('orders/{id}/release', [Orders::class, 'release']);
+    Route::post('orders/{id}/cod-confirmation', [Orders::class, 'codConfirmation']);
     Route::post('orders/bulk', [Orders::class, 'bulk']);
     Route::post('customers/{id}/block', [Orders::class, 'blockCustomer']);
 });

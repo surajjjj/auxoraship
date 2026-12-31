@@ -3,13 +3,17 @@
 namespace App\Modules\Tracking\Http;
 
 use App\Models\Awb;
+use App\Models\CodConfirmation;
 use App\Models\NdrAction;
 use App\Models\NdrCase;
+use App\Models\Order;
 use App\Models\Shipment;
 use App\Models\Tenant;
 use App\Modules\Ndr\NdrService;
+use App\Modules\Orders\CodConfirm;
 use App\Modules\Tracking\Tracker;
 use App\Support\Problem;
+use App\Support\PublicLink;
 use App\Support\Settings;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
@@ -22,6 +26,32 @@ final class PublicController
         [$tenant, $id] = Tracker::open($token) ?? throw Problem::notFound('Parcel');
 
         return Tenancy::run($tenant, fn () => $work(Shipment::whereNotNull('provider_confirmed_at')->with('order.orderAddresses', 'courierService.courier', 'courierService.integrationAccount')->findOrFail($id)));
+    }
+
+    private static function order(string $token, callable $work)
+    {
+        [$tenant, $id] = PublicLink::open('cod', $token) ?? throw Problem::notFound('Order');
+
+        return Tenancy::run($tenant, function () use ($id, $work) {
+            $o = Order::with('orderItems', 'orderAddresses')->findOrFail($id);
+
+            return $work($o, CodConfirmation::where('order_id', $id)->firstOrFail());
+        });
+    }
+
+    /** The page where a buyer confirms a cash order. It shows the city only, because a link can be passed on. */
+    public function cod(string $token)
+    {
+        return self::order($token, fn (Order $o, CodConfirmation $c) => response()->json(['shop' => Tenant::find(Tenancy::require())->name, 'support' => Settings::get('brand'), 'order_number' => $o->order_number, 'currency' => $o->currency, 'cod_amount_minor' => $o->cod_amount_minor,
+            'city' => $o->orderAddresses->firstWhere('type', 'shipping')?->city, 'items' => $o->orderItems->map(fn ($i) => $i->only('name', 'quantity')), 'status' => $c->status, 'open' => $o->status === 'on_hold' && in_array($c->status, ['waiting', 'no_answer'], true), 'cancelled' => $o->status === 'cancelled']));
+    }
+
+    public function answerCod(Request $r, string $token)
+    {
+        $yes = $r->validate(['answer' => 'required|in:yes,no'])['answer'] === 'yes';
+        self::order($token, fn (Order $o) => CodConfirm::answer($o, $yes, 'buyer'));
+
+        return $this->cod($token);
     }
 
     public function show(string $token)
