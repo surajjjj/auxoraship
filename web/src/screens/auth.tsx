@@ -5,10 +5,18 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { api, useGet, type Row } from "@/lib/api";
 import { day, label, money, time } from "@/lib/format";
-import { Button, Card, Chip, Form, Load, Note, TestTag, form, type Field } from "@/ui/kit";
+import { Button, Card, Chip, Face, Form, Load, Note, Stops, TestTag, form, type Field } from "@/ui/kit";
+import { Icon } from "@/ui/icons";
 import { Logo } from "@/ui/logo";
 
-const Box = ({ title, sub, children, under }: { title: string; sub?: string; children: ReactNode; under?: ReactNode }) => <div><Logo href="/login" /><section className="card"><h1>{title}</h1><p className="sub">{sub}</p>{children}</section>{under && <p className="under">{under}</p>}</div>;
+const PROMISES: [string, string][] = [["automation", "Orders from every store in one list"], ["pickups", "Your own courier accounts, your own prices"], ["wallet", "COD and freight bills matched parcel by parcel"]];
+/** The way in: the form on one side, the parcel line on the other. */
+const Box = ({ title, sub, children, under }: { title: string; sub?: string; children: ReactNode; under?: ReactNode }) => <div className="door">
+  <div className="door-form"><header><Logo href="/" /><Link href="/">Back to the website</Link></header>
+    <section><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}{children}{under && <p className="under">{under}</p>}</section>
+    <footer><Icon n="permissions" size={16} />Sign-in is encrypted, and you can turn on two-step sign-in in your account.</footer></div>
+  <aside className="door-art"><div><h2>Every parcel, from the order to the last rupee of COD</h2><ul>{PROMISES.map(([i, t]) => <li key={t}><Icon n={i} />{t}</li>)}</ul></div></aside>
+</div>;
 const next = (q: { get: (k: string) => string | null }) => { const n = q.get("next") ?? ""; return n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : "/overview"; };
 const PASSWORD: Field = { name: "password", label: "New password", type: "password", required: true, help: "At least 10 characters, with letters and numbers." };
 const go = (r: Row, to: string) => location.assign(r.next === "choose_company" ? "/companies?next=" + encodeURIComponent(to) : to);
@@ -19,11 +27,10 @@ export function Login() {
   const [mfa, setMfa] = useState(false);
   const to = next(q);
   if (mfa) return <Box title="Two-step sign-in" sub="Enter the code from your authenticator app, or one of your recovery codes." under={<Button kind="link" onClick={() => setMfa(false)}>Back</Button>}>
-    <Form key="mfa" fields={[{ name: "code", label: "Code", required: true }]} button="Continue" submit={(v) => api("/panel/login/mfa", "POST", v)} onDone={(r) => go(r, to)} /></Box>;
-  return <Box title="Sign in" sub="Use your Auxoraship account." under={conf.data?.signup_enabled && <>New here? <Link href="/register">Create a company account</Link></>}>
+    <Form key="mfa" fields={[{ name: "code", label: "Code", required: true, auto: "one-time-code" }]} button="Continue" submit={(v) => api("/panel/login/mfa", "POST", v)} onDone={(r) => go(r, to)} /></Box>;
+  return <Box title="Welcome back" sub="Sign in to your shipping panel." under={conf.data?.signup_enabled && <>New here? <Link href="/register">Create a company account</Link></>}>
     {q.get("reset") && <Note t="ok">Your password is changed. Sign in with it.</Note>}
-    <Form key="login" fields={[{ name: "email", label: "Email", type: "email", required: true }, { name: "password", label: "Password", type: "password", required: true }]} button="Sign in" submit={(v) => api("/panel/login", "POST", v)} onDone={(r) => r.next === "mfa" ? setMfa(true) : go(r, to)} />
-    <p className="under"><Link href="/forgot">Forgot your password?</Link></p>
+    <Form key="login" fields={[{ name: "email", label: "Email", type: "email", required: true, auto: "username", placeholder: "you@company.com" }, { name: "password", label: "Password", type: "password", required: true, auto: "current-password" }]} extra={<p className="forgot"><Link href="/forgot">Forgot your password?</Link></p>} button="Sign in" submit={(v) => api("/panel/login", "POST", v)} onDone={(r) => r.next === "mfa" ? setMfa(true) : go(r, to)} />
   </Box>;
 }
 
@@ -59,7 +66,7 @@ export function Companies() {
   const q = useSearchParams();
   const c = useGet("/panel/companies");
   return <Box title="Choose a company" under={<Link href="/login">Sign in with another account</Link>}>
-    <Load of={c}>{(d) => <div className="rows">{d.data.map((x: Row) => <Button key={x.id} onClick={async () => { await api("/panel/companies/switch", "POST", { id: x.id }); location.assign(next(q)); }}>{x.name}</Button>)}{!d.data.length && <p className="muted">You are not a member of any company.</p>}</div>}</Load>
+    <Load of={c}>{(d) => <div className="rows">{d.data.map((x: Row) => <button className="pick" key={x.id} onClick={async () => { await api("/panel/companies/switch", "POST", { id: x.id }); location.assign(next(q)); }}><Face name={x.name} /><b>{x.name}</b><span aria-hidden>→</span></button>)}{!d.data.length && <p className="muted">You are not a member of any company.</p>}</div>}</Load>
   </Box>;
 }
 
@@ -76,7 +83,7 @@ export function PublicTrack() {
   });
   return <div className="track"><Load of={t}>{(d) => <>
     <Card><p className="muted">{d.shop}</p><h1>Order {d.order_number} <TestTag on={d.is_test} /></h1>
-      <p style={{ margin: "10px 0" }}><Chip s={d.status} /></p>
+      <p style={{ margin: "10px 0" }}><Chip s={d.status} /></p><Stops s={d.status} />
       <p>{d.delivered_at ? <>Delivered on {time(d.delivered_at)}.</> : d.promised_delivery_on ? <>Expected by <b>{day(d.promised_delivery_on)}</b>.</> : null} {d.courier && <>{d.courier}, AWB <span className="mono">{d.awb}</span>.</>}</p>
       {d.cod_amount_minor > 0 && !d.delivered_at && <p>Keep <b>{money(d.cod_amount_minor)}</b> ready for the courier.</p>}
       {d.ask && (d.ask.waiting ? <Note>The shop has your request and will pass it to the courier.</Note> : <div style={{ marginTop: 12 }}><Note t="warn">The courier could not deliver: {label(d.ask.reason).toLowerCase()}.</Note><Button kind="main" onClick={() => ask(d)}>Tell us what to do</Button></div>)}

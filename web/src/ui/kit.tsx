@@ -153,6 +153,7 @@ export function Copy({ value }: { value: string }) {
 
 export type Option = [string, string];
 export type Field = {
+  auto?: string;
   name: string; label?: string; type?: "text" | "password" | "email" | "number" | "money" | "cm" | "percent" | "select" | "check" | "date" | "time" | "area" | "multi" | "list" | "title" | "custom";
   options?: Option[]; required?: boolean; help?: ReactNode; half?: boolean; placeholder?: string; show?: (v: Row) => boolean; min?: number; max?: number;
   render?: (value: any, set: (v: any) => void, all: Row) => ReactNode;
@@ -225,16 +226,18 @@ function FieldRow({ f, v, set, err, all }: { f: Field; v: any; set: (v: any) => 
   const id = "f-" + f.name;
   const p = { id, "aria-invalid": !!err, "aria-describedby": err || f.help ? id + "-h" : undefined };
   const type = f.type ?? "text";
+  const [seen, setSeen] = useState(false);
   let input: ReactNode;
   if (type === "select") input = <select {...p} value={v} onChange={(e) => set(e.target.value)}>{!f.options?.some(([k]) => k === "") && <option value="">{f.placeholder ?? "Choose"}</option>}{f.options?.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   else if (type === "area" || type === "list") input = <textarea {...p} rows={type === "list" ? 3 : 4} value={v} placeholder={f.placeholder} onChange={(e) => set(e.target.value)} />;
   else if (type === "multi") input = <div className="checks" role="group" aria-label={f.label}>{f.options?.map(([k, l]) => <label key={k}><input type="checkbox" checked={v.includes(k)} onChange={(e) => set(e.target.checked ? [...v, k] : v.filter((x: string) => x !== k))} />{l}</label>)}</div>;
   else if (type === "custom") input = f.render!(v, set, all);
   else if (type === "check") return <div className={`field ${f.half ? "half" : ""}`}><label className="check"><input {...p} type="checkbox" checked={v} onChange={(e) => set(e.target.checked)} />{f.label}</label>{(err || f.help) && <small id={id + "-h"} className={err ? "err" : ""}>{err || f.help}</small>}</div>;
+  else if (type === "password") input = <span className="secret"><input {...p} type={seen ? "text" : "password"} value={v} placeholder={f.placeholder} autoComplete={f.auto ?? "new-password"} onChange={(e) => set(e.target.value)} /><button type="button" onClick={() => setSeen(!seen)} aria-label={seen ? "Hide the password" : "Show the password"}>{seen ? "Hide" : "Show"}</button></span>;
   else {
     const n = ["number", "money", "cm", "percent"].includes(type);
     const unit = { money: "₹", cm: "cm", percent: "%" }[type as string];
-    input = <span className={unit ? "unit" : ""} data-unit={unit}><input {...p} type={n ? "number" : type} step={n ? "any" : undefined} min={f.min} max={f.max} inputMode={n ? "decimal" : undefined} value={v} placeholder={f.placeholder} autoComplete={type === "password" ? "new-password" : undefined} onChange={(e) => set(e.target.value)} /></span>;
+    input = <span className={unit ? "unit" : ""} data-unit={unit}><input {...p} type={n ? "number" : type} step={n ? "any" : undefined} min={f.min} max={f.max} inputMode={n ? "decimal" : undefined} value={v} placeholder={f.placeholder} autoComplete={f.auto} onChange={(e) => set(e.target.value)} /></span>;
   }
   return <div className={`field ${f.half ? "half" : ""}`}>{f.label && <label htmlFor={id}>{f.label}{f.required && <b aria-hidden> *</b>}</label>}{input}{(err || f.help) && <small id={id + "-h"} className={err ? "err" : ""}>{err || f.help}</small>}</div>;
 }

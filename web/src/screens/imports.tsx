@@ -5,6 +5,7 @@ import { api, useGet, type Row } from "@/lib/api";
 import { label, time, today } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { Button, Empty, Form, Head, Load, Modal, Note, open, watchJob, type Field } from "@/ui/kit";
+import { Icon } from "@/ui/icons";
 import { DataTable, chipCol } from "@/ui/table";
 
 const TYPES: Record<string, [string, string, string]> = {
@@ -33,9 +34,10 @@ function Import({ type, close }: { type: string; close: () => void }) {
         submit={(v) => api("imports", "POST", { type, file_key: f.file_key, mapping: v.mapping, options: Object.fromEntries(Object.entries(v.options ?? {}).filter(([, x]) => x !== null)) })} onDone={(j) => { close(); watchJob(`Import: ${TYPES[type][0]}`, j); }} />}</Load></Modal>;
 }
 
+const ICON: Record<string, string> = { orders: "orders", products: "shipments", stock: "inventory", inventory: "inventory", rate_card: "couriers", rate_cards: "couriers", courier_invoice: "invoices", courier_invoices: "invoices", cod_remittance: "cod", cod_remittances: "cod" };
 export function Imports() {
   const me = useMe();
   return <><Head title="File imports" sub="Good lines are imported. Bad lines are listed with the reason, so you can correct them." />
-    <div className="cards" style={{ marginBottom: 16 }}>{Object.entries(TYPES).filter(([, t]) => me.can(t[1])).map(([k, t]) => <div key={k} className="tile"><b>{t[0]}</b><p>{t[2]}</p><div className="actions"><Button small onClick={() => importFile(k)}>Import</Button></div></div>)}</div>
+    <div className="cards" style={{ marginBottom: 16 }}>{Object.entries(TYPES).filter(([, t]) => me.can(t[1])).map(([k, t]) => <div key={k} className="tile"><span className="who"><i className="badge"><Icon n={ICON[k] ?? "imports"} /></i><b>{t[0]}</b></span><p>{t[2]}</p><div className="actions"><Button small onClick={() => importFile(k)}>Import</Button></div></div>)}</div>
     <DataTable screen="imports" endpoint="imports" filters={[{ key: "type", label: "Type", options: Object.entries(TYPES).map(([k, t]) => [k, t[0]]) }]} columns={[{ key: "type", label: "Type", get: (r) => TYPES[r.type]?.[0] ?? label(r.type) }, { key: "created_at", label: "Started", get: (r) => time(r.created_at) }, { key: "total", label: "Lines", num: true }, { key: "failed", label: "Not imported", num: true }, chipCol(), { key: "do", label: "", get: () => "", cell: (r) => <Button small onClick={() => watchJob("Import result", r)}>Details</Button> }]} empty={<Empty title="No imports yet" />} /></>;
 }

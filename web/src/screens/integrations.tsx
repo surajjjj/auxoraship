@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, useGet, type Row } from "@/lib/api";
 import { label, time, today } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Act, Button, Card, Chip, Copy, Drawer, Empty, Head, KV, Load, Modal, Note, Skeleton, form, open, toast, useUrl, type Field } from "@/ui/kit";
+import { Face, Act, Button, Card, Chip, Copy, Drawer, Empty, Head, KV, Load, Modal, Note, Skeleton, form, open, toast, useUrl, type Field } from "@/ui/kit";
 import { DataTable, chipCol } from "@/ui/table";
 
 const site = (x: Row) => x.code === "woocommerce" ? "your own store" : x.name.replace(" marketplace orders", "");
@@ -45,7 +45,7 @@ const what = (x: Row) => open((close) => <Modal title={`What ${x.name} can do`} 
 export function Connections() {
   const url = useUrl(); const me = useMe(); const w = me.can("integrations:write"); const c = useGet("connectors?limit=200"); const a = useGet("integrations?limit=200"); const show = (id: string) => url.set({ id });
   const Tile = ({ x, mine }: { x: Row; mine: Row[] }) => { const one = x.one_click?.ready; return <div className="tile">
-    <div className="tile-head"><b>{x.name}</b><Chip t={x.code === "test_courier" ? "warn" : mine.some((m) => m.status === "active") ? "ok" : mine.length ? "bad" : "mute"}>{x.code === "test_courier" ? "Only for tests" : mine.some((m) => m.status === "active") ? "Connected" : mine.length ? "Not working" : one ? "One click" : "Paste the key once"}</Chip></div>
+    <div className="tile-head"><span className="who"><Face name={x.name} /><b>{x.name}</b></span><Chip t={x.code === "test_courier" ? "warn" : mine.some((m) => m.status === "active") ? "ok" : mine.length ? "bad" : "mute"}>{x.code === "test_courier" ? "Only for tests" : mine.some((m) => m.status === "active") ? "Connected" : mine.length ? "Not working" : one ? "One click" : "Paste the key once"}</Chip></div>
     {mine.length ? <ul className="mine">{mine.map((m) => <li key={m.id}><span><b>{m.label}</b>{m.status !== "active" && <> <Chip s={m.status} /></>}{m.last_error && <small className="bad-text">{m.last_error}</small>}</span><Button small onClick={() => show(m.id)}>Manage</Button></li>)}</ul> : <p>{one ? `You sign in at ${site(x)} and press Allow. No key to copy.` : x.access_note}</p>}
     <div className="actions">{w && <Act small kind={mine.length ? "plain" : "main"} run={() => one ? signIn(x.code, x.name, x.one_click.ask) : withKeys(x, show)}>{mine.length ? "Add another" : "Connect"}</Act>}{w && one && !mine.length && <Act small kind="link" run={() => withKeys(x, show)}>Use keys instead</Act>}<Button small kind="link" onClick={() => what(x)}>What it can do</Button></div></div>; };
   return <><Load of={c}>{(d) => <Load of={a}>{(acc) => { const of = (x: Row) => acc.data.filter((m: Row) => m.connector_code === x.code); return <>
