@@ -1,13 +1,16 @@
 #!/bin/bash
 # backup.sh once | loop | restore FILE | files FILE (writes the unlocked archive to the output)
 set -euo pipefail
+umask 077
 lock() { openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_KEY; }
 unlock() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_KEY; }
+# Reads to the end, so a file that was cut off is found too.
+check() { pg_restore --list >/dev/null && cat >/dev/null; }
 once() {
   : "${BACKUP_KEY:?BACKUP_KEY is missing in .env.db}"
   local n; n=$(date +%Y-%m-%d-%H%M)
   pg_dump --format=custom | lock > "/backups/.db-$n.part"
-  unlock < "/backups/.db-$n.part" | pg_restore --list >/dev/null   # an unreadable file is not a backup
+  unlock < "/backups/.db-$n.part" | check   # an unreadable file is not a backup
   mv "/backups/.db-$n.part" "/backups/db-$n.dump.enc"
   tar -cz -C /files . | lock > "/backups/.files-$n.part" && mv "/backups/.files-$n.part" "/backups/files-$n.tar.gz.enc"
   find /backups -maxdepth 1 \( -name 'db-*.dump.enc' -o -name 'files-*.tar.gz.enc' \) -mtime "+${BACKUP_DAYS:-14}" -delete
@@ -19,7 +22,7 @@ case "${1:-once}" in
   loop) while true; do sleep $(( ( $(date -d '02:15' +%s) - $(date +%s) + 86400 ) % 86400 + 1 )); bash "$0" once || echo "BACKUP FAILED"; done ;;
   files) unlock < "/backups/$(basename "$2")" ;;
   restore)
-    unlock < "/backups/$(basename "${2:-}")" | pg_restore --list >/dev/null || { echo "This file cannot be read with BACKUP_KEY. Nothing was changed."; exit 1; }
+    unlock < "/backups/$(basename "${2:-}")" | check || { echo "This file cannot be read with BACKUP_KEY. Nothing was changed."; exit 1; }
     f="/backups/$(basename "${2:?Give the name of the dump file}")"; [ -f "$f" ] || { echo "$f is not there"; exit 1; }
     # The old database is kept under a new name. Nothing is deleted.
     old="auxoraship_before_$(date +%Y%m%d%H%M%S)"
