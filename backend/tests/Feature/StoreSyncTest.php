@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Awb;
 use App\Models\CourierService;
+use App\Models\InventoryReservation;
 use App\Models\Package;
 use App\Models\ProviderRequest;
 use App\Models\Shipment;
@@ -137,6 +138,43 @@ class StoreSyncTest extends TestCase
         $this->post_("integrations/{$a['id']}/sync")->assertStatus(202);
         $o = $this->get_('orders')->json('data.0');
         $this->assertSame(['77', 'cod', 100000, 'Maharashtra', 'ready'], [$o['external_order_id'], $o['payment_method'], $o['cod_amount_minor'], $o['shipping_address']['state'], $o['status']]);
+    }
+
+    public function test_an_order_that_the_store_ships_itself_shows_here_and_cannot_be_booked(): void
+    {
+        $this->company();
+        $w = $this->warehouse();
+        $this->sku('TEE-M', 5, $w['id']);
+        $this->addTestCourier();
+        $c = $this->post_('custom-connectors', ['name' => 'Own shop', 'kind' => 'channel'])->json();
+        $same = fn (string $keys) => array_combine(explode(' ', $keys), explode(' ', $keys));
+        $this->post_("custom-connectors/{$c['id']}/versions", ['base_url' => 'https://shop.example.com', 'auth_type' => 'api_key', 'operations' => ['orders' => ['path' => '/feed', 'query' => ['since' => '{{since}}'], 'list' => 'orders']],
+            'mapping' => ['order' => $same('external_order_id source_version placed_at total_minor payment_method shipping_address store_shipment cancelled_at') + ['currency' => ['value' => 'INR']], 'item' => $same('external_item_id sku name quantity unit_price_minor')]])->assertCreated();
+        $row = ['external_order_id' => '7', 'source_version' => 'a', 'placed_at' => now()->subHour()->toIso8601String(), 'total_minor' => 100000, 'payment_method' => 'cod', 'store_shipment' => ['state' => 'waiting', 'by' => 'Their courier', 'awb' => null],
+            'shipping_address' => ['name' => 'Meera Nair', 'phone' => '9876543210', 'line1' => 'Flat 4, Sea View, Carter Road', 'city' => 'Mumbai', 'state' => 'Maharashtra', 'postal_code' => '400050', 'country' => 'IN'], 'items' => [['external_item_id' => '1', 'sku' => 'TEE-M', 'name' => 'Tee', 'quantity' => 2, 'unit_price_minor' => 50000]]];
+        Http::fake(['shop.example.com/*' => function () use (&$row) {
+            return Http::response(['orders' => [$row]]);
+        }]);
+        $a = $this->post_('integrations', ['custom_connector_id' => $c['id'], 'label' => 'Own shop', 'environment' => 'live', 'credentials' => ['api_key' => 'k-12345']])->assertCreated()->json();
+        $sync = function () use ($a) {
+            $this->post_("integrations/{$a['id']}/sync")->assertStatus(202);
+
+            return $this->get_('orders')->json('data.0');
+        };
+        $o = $sync();
+        $this->assertSame(['processing', 'unfulfilled', 'waiting'], [$o['status'], $o['fulfillment_status'], $o['store_shipment']['state']]);
+        $this->assertSame(0, (int) $this->inside(fn () => InventoryReservation::count()));
+        $this->post_('shipments', ['order_id' => $o['id']])->assertStatus(409)->assertJsonPath('code', 'shipped_by_store');
+
+        $row = ['source_version' => 'b', 'store_shipment' => ['state' => 'delivered', 'by' => 'Their courier', 'awb' => 'X1']] + $row;
+        $o = $sync();
+        $this->assertSame(['completed', 'fulfilled', 'X1'], [$o['status'], $o['fulfillment_status'], $o['store_shipment']['awb']]);
+
+        // The store hands an order over: from then on it is a normal order here.
+        $row = ['source_version' => 'c', 'store_shipment' => null] + $row;
+        $o = $sync();
+        $this->assertSame(['ready', null], [$o['status'], $o['store_shipment']]);
+        $this->post_('shipments', ['order_id' => $o['id'], 'book' => false])->assertSuccessful();
     }
 
     public function test_custom_store_and_custom_courier_from_the_builder(): void

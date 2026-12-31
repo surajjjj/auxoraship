@@ -44,6 +44,9 @@ final class ShipmentService
     {
         return DB::transaction(function () use ($o, $d) {
             $o = Order::where('id', $o->id)->lockForUpdate()->firstOrFail();
+            if ($o->store_shipment) {
+                throw Problem::conflict('shipped_by_store', 'The store ships this order itself'.(empty($o->store_shipment['by']) ? '' : " through {$o->store_shipment['by']}").'. A second courier is not booked here.');
+            }
             if (! in_array($o->status, ['ready', 'processing'], true)) {
                 throw Problem::conflict('order_not_ready', match ($o->status) {
                     'on_hold' => 'This order is on hold. Release it first.', 'cancelled' => 'This order is cancelled.', 'completed' => 'This order is already complete.', default => 'Fix the address or choose a warehouse first.'
