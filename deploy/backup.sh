@@ -13,6 +13,7 @@ once() {
   unlock < "/backups/.db-$n.part" | check   # an unreadable file is not a backup
   mv "/backups/.db-$n.part" "/backups/db-$n.dump.enc"
   tar -cz -C /files . | lock > "/backups/.files-$n.part" && mv "/backups/.files-$n.part" "/backups/files-$n.tar.gz.enc"
+  find /backups -maxdepth 1 -name ".*.part" -mmin +600 -delete   # left by a run that was cut off
   find /backups -maxdepth 1 \( -name 'db-*.dump.enc' -o -name 'files-*.tar.gz.enc' \) -mtime "+${BACKUP_DAYS:-14}" -delete
   [ -d /state ] && touch /state/backup   # the server check reads this
   echo "Backup $n: $(du -h "/backups/db-$n.dump.enc" | cut -f1)"
