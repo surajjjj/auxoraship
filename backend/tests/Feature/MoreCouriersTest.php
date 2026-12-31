@@ -6,7 +6,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** Ekart, the two aggregators and the three international couriers, with answers in the shape of their documents. No real call is made. */
+/** Ekart and the three international couriers, with answers in the shape of their documents. No real call is made. */
 class MoreCouriersTest extends TestCase
 {
     /** @var list<Request> */
@@ -102,68 +102,6 @@ class MoreCouriersTest extends TestCase
         $b = $this->calls('package/create')[1];
         $this->assertSame(['Pickup', 400050, 110001], [$b['payment_mode'], $b['drop_location']['pin'], $b['pickup_location']['pin']]);
         $this->assertNotSame('', $b['return_reason']);
-    }
-
-    public function test_shiprocket_couriers_become_services_and_an_order_without_awb_is_taken_back(): void
-    {
-        $a = $this->connect('shiprocket', ['email' => 'api@example.com', 'password' => 'secret-pw'], [
-            'auth/login' => ['token' => 'sr-token'], 'wallet-balance' => ['data' => ['balance_amount' => '1500.50']],
-            'courierListWithCounts' => ['courier_data' => [['id' => 10, 'name' => 'DTDC Surface'], ['id' => 24, 'name' => 'Xpressbees Air']]],
-            'courier/serviceability' => ['data' => ['available_courier_companies' => [['courier_company_id' => 10, 'rate' => 82.5, 'cod_charges' => 32.5, 'estimated_delivery_days' => '4', 'charge_weight' => 1]]]],
-            'GET /v1/external/settings/company/pickup' => ['data' => ['shipping_address' => []]], 'addpickup' => ['success' => true],
-            'orders/create/adhoc' => ['order_id' => 777, 'shipment_id' => 888, 'status' => 'NEW'], 'POST /v1/external/orders/cancel' => ['message' => 'done'],
-            'assign/awb' => ['awb_assign_status' => 1, 'response' => ['data' => ['awb_code' => 'SRAWB1', 'courier_company_id' => 10, 'applied_weight' => 0.7]]],
-            'generate/pickup' => ['pickup_status' => 1, 'response' => ['pickup_token_number' => 'TOK-9']],
-        ]);
-        $this->assertSame(['DTDC Surface', 'Xpressbees Air'], collect($this->get_('courier-services')->json('data'))->where('integration_account_id', $a['id'])->pluck('name')->sort()->values()->all());
-
-        $this->say['assign/awb'] = ['awb_assign_status' => 0, 'response' => ['data' => ['awb_assign_error' => 'Wallet balance is low']]];
-        $s = $this->booked($this->order());
-        $this->assertSame(['booking_failed', []], [$s['status'], $s['awb_numbers']]);
-        $this->assertStringContainsString('Wallet balance', $s['booking_error']['message']);
-        $this->assertSame([777], $this->calls('orders/cancel')[0]['ids']);
-
-        unset($this->say['assign/awb']);
-        $this->post_("shipments/{$s['id']}/book")->assertStatus(202);
-        $s = $this->get_("shipments/{$s['id']}")->json();
-        $this->good($s, 'SRAWB1');
-        $this->assertSame([888, 10], [$this->calls('assign/awb')[1]['shipment_id'], $this->calls('assign/awb')[1]['courier_id']]);
-        $this->assertSame('confirmed', $this->pickup($a, $s)['status']);
-
-        $at = fn ($m) => now('Asia/Kolkata')->addMinutes($m)->format('Y-m-d H:i:s');
-        $this->say['track/awbs'] = ['SRAWB1' => ['tracking_data' => ['shipment_status' => 21, 'shipment_track_activities' => [['date' => $at(1), 'activity' => 'Picked', 'sr-status' => 42], ['date' => $at(2), 'activity' => 'Not home', 'sr-status' => 21]]]]];
-        $this->assertSame('ndr', $this->refresh($s)['status']);
-        $this->say['ndr/SRAWB1/action'] = [];
-        $this->post_('ndr-cases/'.$this->get_('ndr-cases')->json('data.0.id').'/actions', ['action' => 'reattempt'])->assertStatus(202);
-        $this->assertSame('re-attempt', $this->calls('/ndr/')[0]['action']);
-        $this->assertStringNotContainsString('sr-token', $this->get_("integrations/{$a['id']}/requests")->getContent());
-    }
-
-    public function test_shipway_books_with_the_chosen_courier_and_says_when_a_price_is_missing(): void
-    {
-        $a = $this->connect('shipway', ['email' => 'me@example.com', 'licence_key' => 'secret-key'], [
-            'getcarrier' => ['success' => 1, 'message' => [['id' => 5, 'name' => 'Bluedart', 'carrier_title' => 'Blue Dart Air']]],
-            'getshipwaycarrierrates' => ['success' => 'success', 'rate_card' => [['carrier_id' => 5, 'delivery_charge' => 75, 'zone' => 'C', 'charged_weight' => 0.7]]],
-            'pincodeserviceable' => ['success' => 1, 'message' => [['carrier_id' => 5]]], 'getwarehouses' => ['success' => 1, 'message' => []], 'POST /api/warehouse/' => ['success' => true, 'warehouse_response' => ['warehouse_id' => 9012]],
-            'v2orders' => ['success' => true, 'awb_response' => ['success' => true, 'AWB' => 'SW1', 'shipping_url' => 'https://example.com/label.pdf']], 'label.pdf' => fn () => Http::response(self::PDF, 200, ['Content-Type' => 'application/pdf']),
-            'POST /api/Cancel/' => ['success' => true, 'shipment_success_tracking_numbers' => 'SW1'],
-        ]);
-        $this->assertSame(['Blue Dart Air'], collect($this->get_('courier-services')->json('data'))->where('integration_account_id', $a['id'])->pluck('name')->all());
-        $s = $this->booked($this->order());
-        $this->good($s, 'SW1');
-        $b = $this->calls('v2orders')[0];
-        $this->assertSame([5, '9012', 'C'], [$b['carrier_id'], (string) $b['warehouse_id'], $b['payment_type']]);
-        $this->say['GET /api/tracking'] = [['awb' => 'SW1', 'tracking_details' => ['shipment_status' => 'INT', 'tracking_history' => [['status' => 'Reached hub', 'timestamp' => now('Asia/Kolkata')->addMinutes(2)->format('Y-m-d H:i:s'), 'location' => 'Mumbai']]]]];
-        $this->assertSame('in_transit', $this->refresh($s)['status']);
-
-        $this->say['getshipwaycarrierrates'] = ['success' => 'success', 'rate_card' => []];
-        $q = $this->post_('rates/compare', ['origin' => ['postal_code' => '110001', 'country' => 'IN'], 'destination' => ['postal_code' => '560001', 'country' => 'IN'], 'payment_method' => 'prepaid', 'declared_value_minor' => 100000, 'currency' => 'INR', 'packages' => [['weight_g' => 700, 'length_mm' => 200, 'width_mm' => 150, 'height_mm' => 50]]])->assertOk()->json('quotes.0');
-        $this->assertSame('error', $q['status']);
-
-        $this->say['v2orders'] = ['success' => true, 'awb_response' => ['success' => false, 'message' => 'Pincode closed']];
-        $this->say['getshipwaycarrierrates'] = ['success' => 'success', 'rate_card' => [['carrier_id' => 5, 'delivery_charge' => 75]]];
-        $this->assertSame('booking_failed', $this->booked($this->order())['status']);
-        $this->assertCount(1, $this->calls('Cancelorders'));
     }
 
     public function test_fedex_books_abroad_with_customs_goods_and_reads_its_label_and_scans(): void

@@ -49,10 +49,6 @@ final class Catalogue
 
     private const EKART = 'https://app.elite.ekartlogistics.in/api/docs';
 
-    private const SHIPWAY = 'https://apidocs.shipway.com';
-
-    private const SHIPROCKET = 'https://apidocs.shiprocket.in/api/v1/';
-
     private const FEDEX = 'https://developer.fedex.com/api/en-in/catalog/ship/v1/docs.html';
 
     private const DHL = 'https://developer.dhl.com/api-reference/dhl-express-mydhl-api';
@@ -82,8 +78,8 @@ final class Catalogue
             'ekart' => ['Ekart', 'courier', 'beta', self::EKART, 'Needs the client ID, API user name and password from Ekart Elite. Still has to be checked with a real account.', 'ekart',
                 $s(self::EKART, ['connection_test', 'rates', 'serviceability', 'booking', 'return_booking', 'labels', 'manifest', 'cancel', 'tracking', 'ndr']) + ['webhooks' => ['p', self::EKART, 'The document does not name the signature header, so any header with the right signature is accepted.'],
                     'pickup' => ['n', null, 'Pickups follow the booking automatically.'], 'wallet' => ['n', null, null]] + $files],
-            'dtdc' => ['DTDC', 'courier', 'planned', null, 'DTDC gives its API document only to account holders. Until then use DTDC through Shipway or Shiprocket, or connect it in the integration builder.', 'dtdc', $closed + $files],
-            'xpressbees' => ['XpressBees', 'courier', 'planned', null, 'XpressBees gives its API document only to account holders. Until then use XpressBees through Shipway or Shiprocket, or connect it in the integration builder.', 'xpressbees', $closed + $files],
+            'dtdc' => ['DTDC', 'courier', 'planned', null, 'DTDC gives its API document only to account holders. With the document it can be connected directly.', 'dtdc', $closed + $files],
+            'xpressbees' => ['XpressBees', 'courier', 'planned', null, 'XpressBees gives its API document only to account holders. With the document it can be connected directly.', 'xpressbees', $closed + $files],
             'shopify' => ['Shopify', 'channel', 'beta', self::SHOPIFY, 'Needs an app from the Shopify Dev Dashboard, installed on your store. Orders older than 60 days need extra permission from Shopify.', null, $s(self::SHOPIFY, ['connection_test', 'orders_read', 'fulfilment_write', 'webhooks'])],
             'woocommerce' => ['WooCommerce', 'channel', 'beta', self::WOO, 'Needs a REST API key with Read/Write access.', null, $s(self::WOO, ['connection_test', 'orders_read', 'webhooks']) + ['fulfilment_write' => ['p', self::WOO, 'WooCommerce has no tracking field, so the AWB goes into the order data and a note to the buyer.']]],
             'magento' => ['Magento / Adobe Commerce', 'channel', 'beta', self::MAGENTO, 'Needs an integration access token with access to Sales.', null, $s(self::MAGENTO, ['connection_test', 'orders_read', 'fulfilment_write']) + ['webhooks' => ['n', null, $poll]]],
@@ -99,7 +95,7 @@ final class Catalogue
             'cleartax' => ['ClearTax e-invoice', 'service', 'beta', self::CLEARTAX, 'Registers GST invoices to businesses and exports. ClearTax gives you the API address and the token; ask for access to the government-format API.', null, $s(self::CLEARTAX, ['irn', 'irn_cancel']) + ['connection_test' => ['p', self::CLEARTAX, 'Asks for an invoice that does not exist, which proves the login.']]],
             'sftp' => ['SFTP folder', 'service', 'beta', self::SFTP, 'Reads order, product or stock files from a folder on your server every 5 minutes.', null, $s(self::SFTP, ['connection_test', 'files'])],
             'test_courier' => ['Test courier', 'courier', 'live', null, 'For trying the panel. It contacts nobody, moves no parcel and every number starts with TEST.', null, array_fill_keys(['connection_test', 'rates', 'serviceability', 'booking', 'return_booking', 'pickup', 'cancel', 'ndr'], ['m', null, 'Test only.'])],
-            'bluedart' => ['Blue Dart', 'courier', 'planned', null, 'The public document shows how to ask for a waybill, but not the answer, the login or COD. Blue Dart sends the rest with the API key. Until then use Blue Dart through Shipway or Shiprocket.', 'bluedart', $planned],
+            'bluedart' => ['Blue Dart', 'courier', 'planned', null, 'The public document shows how to ask for a waybill, but not the answer, the login or COD. Blue Dart sends the rest with the API key.', 'bluedart', $planned],
             'india_post' => ['India Post', 'courier', 'planned', null, 'India Post opens its API only to contract customers from a registered IP address, and confirms bookings by file. Ask your India Post office for the current document. Until then import the numbers from a file.', 'india_post', $planned],
             'ecom_express' => ['Ecom Express', 'courier', 'planned', null, 'Delhivery bought Ecom Express in 2025. Use Delhivery.', null, $planned],
             'meesho' => ['Meesho marketplace orders', 'channel', 'planned', null, 'Meesho has no public API document. Import the order file from the Meesho panel under Orders, Import.', null, ['orders_read' => ['u', null, 'No official document found.']]],
@@ -112,11 +108,6 @@ final class Catalogue
             'aramex' => ['Aramex', 'courier', 'beta', self::ARAMEX, 'For parcels to other countries. Needs the API user, account number, PIN and entity from Aramex. Still has to be checked with a real account.', 'aramex',
                 $s(self::ARAMEX, ['connection_test', 'booking', 'labels', 'pickup']) + ['tracking' => ['p', self::ARAMEX, 'The manual has no list of status codes, so only clear updates such as picked up and delivered change the status.'], 'rates' => ['n', null, 'Add your contract as a rate card.'],
                     'serviceability' => ['n', null, null], 'cancel' => ['n', null, 'Aramex documents no cancellation by API.'], 'return_booking' => ['n', null, 'Not built.'], 'ndr' => ['n', null, null], 'webhooks' => ['n', null, 'Tracking is read every 30 minutes.'], 'manifest' => ['n', null, 'Auxoraship prints the manifest.'], 'wallet' => ['n', null, null]] + $files],
-            'shiprocket' => ['Shiprocket (many couriers)', 'courier', 'beta', self::SHIPROCKET, 'Every courier in your Shiprocket account becomes a service here, such as DTDC, XpressBees or Blue Dart. Needs an API user. Shiprocket has no test account, so the first try costs one real shipment.', 'shiprocket',
-                $s(self::SHIPROCKET, ['connection_test', 'rates', 'serviceability', 'booking', 'return_booking', 'labels', 'pickup', 'cancel', 'tracking', 'ndr', 'webhooks', 'wallet']) + ['manifest' => ['n', null, 'Auxoraship prints the manifest.']] + $files],
-            'shipway' => ['Shipway (many couriers)', 'courier', 'beta', self::SHIPWAY, 'Every courier in your Shipway account becomes a service here, such as DTDC, XpressBees or Blue Dart. Needs the login email and licence key. Still has to be checked with a real account.', 'shipway',
-                $s(self::SHIPWAY, ['connection_test', 'serviceability', 'booking', 'labels', 'tracking', 'ndr']) + ['rates' => ['p', self::SHIPWAY, 'Only for couriers that Shipway bills. For your own courier contracts add a rate card.'], 'pickup' => ['p', self::SHIPWAY, 'The document shows no example of a good answer.'],
-                    'cancel' => ['p', self::SHIPWAY, 'Some couriers must also be told directly.'], 'return_booking' => ['n', null, 'Make returns in Shipway.'], 'webhooks' => ['n', null, 'Shipway does not sign its messages. Tracking is read every 30 minutes.'], 'manifest' => ['n', null, 'Auxoraship prints the manifest.'], 'wallet' => ['n', null, null]] + $files],
         ];
     }
 

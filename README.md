@@ -30,6 +30,6 @@ Shipping platform for Indian sellers: many stores, many couriers, one panel. Man
 **Not there yet**
 
 - No real store, courier or message account has been used. Everything is tested with answers in the shape of the official documents.
-- DTDC, XpressBees, Blue Dart and India Post directly: they need documents that only customers get. DTDC, XpressBees and Blue Dart can be used through Shipway or Shiprocket.
+- DTDC, XpressBees, Blue Dart and India Post directly: they need documents that only customers get.
 - Meesho: no public API; its order file can be imported.
 - Several boxes in one international shipment, and returns from other countries.

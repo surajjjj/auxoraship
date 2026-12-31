@@ -30,7 +30,7 @@ final class NdrService
     /** What each courier documents. Everything else is shown as not available. */
     private const BY_COURIER = [
         'delhivery' => ['reattempt', 'reschedule', 'update_address', 'update_phone'], 'shadowfax' => ['reattempt', 'update_address', 'update_phone', 'return_to_origin'],
-        'amazon_shipping' => ['reattempt', 'reschedule', 'update_address', 'return_to_origin'], 'ekart' => self::ACTIONS, 'shipway' => self::ACTIONS, 'shiprocket' => self::ACTIONS, 'test_courier' => self::ACTIONS,
+        'amazon_shipping' => ['reattempt', 'reschedule', 'update_address', 'return_to_origin'], 'ekart' => self::ACTIONS, 'test_courier' => self::ACTIONS,
     ];
 
     public static function reason(?string $text): string

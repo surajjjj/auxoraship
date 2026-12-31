@@ -45,10 +45,6 @@ Courier key आने तक **Test courier** से पूरा काम स�
 
 **AI analytics** में सवाल लिखें, जैसे "आज के ऑर्डर" या "RTO rate by courier last 30 days"। जवाब आपके ही records से गिना जाता है। Risk score सिर्फ सलाह है।
 
-## Shipway और Shiprocket
-
-इनमें से कोई account जोड़ते ही उसके अंदर के सारे couriers (जैसे DTDC, XpressBees, Blue Dart) panel में अलग-अलग service बनकर आ जाते हैं। जो नहीं चाहिए उसे **Couriers, Courier services, Edit** में बंद कर दें। Shiprocket में test account नहीं होता, इसलिए पहला parcel असली होगा।
-
 ## विदेश भेजना
 
 1. **Settings, Company, Parcels to other countries:** IEC और LUT number भरें। Duty कौन देगा, यह भी चुनें: खरीदार (DAP) या आप (DDP)।

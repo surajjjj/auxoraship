@@ -10,10 +10,8 @@
 | Shadowfax | built | API token |
 | Amazon Shipping | built | SP-API app and refresh token |
 | Ekart | built | client ID, API user and password from Ekart Elite |
-| Shiprocket | built | an API user made in Shiprocket. No test account exists |
-| Shipway | built | login email and licence key |
-| DTDC, XpressBees | waiting | their API document, which only customers get. Until then through Shipway or Shiprocket |
-| Blue Dart | waiting | the public document lacks the answers, the login and COD. Until then through Shipway or Shiprocket |
+| DTDC, XpressBees | waiting | their API document, which only customers get. |
+| Blue Dart | waiting | the public document lacks the answers, the login and COD. |
 | India Post | waiting | a contract, a registered IP address and the current document from the post office |
 | Ecom Express | not needed | belongs to Delhivery since 2025 |
 | Test courier | works | nothing; books only TEST numbers |
@@ -52,8 +50,6 @@
 | SFTP folder | reads order, product and stock files every 5 minutes | server, user, key or password |
 
 "Built" means that the code follows the official document and passes tests with recorded answers. **No real account has been used yet.** The first test with your key can show small differences. In the panel, "What it can do" lists each function with its source.
-
-**Shipway and Shiprocket:** after the login test, every courier that is active there becomes a service here. The list is renewed at each login test. A courier that is gone there is switched off here.
 
 ## First real courier account
 
