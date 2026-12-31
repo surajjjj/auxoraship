@@ -24,12 +24,27 @@ final class Catalogue
 
     private const WOO = 'https://woocommerce.github.io/woocommerce-rest-api-docs/';
 
+    private const MAGENTO = 'https://developer.adobe.com/commerce/webapi/rest/quick-reference/';
+
+    private const BIGCOMMERCE = 'https://docs.bigcommerce.com/docs/rest-management/orders';
+
+    private const PRESTASHOP = 'https://devdocs.prestashop-project.org/9/webservice/';
+
+    private const WIX = 'https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/orders/introduction';
+
+    private const AMAZON_ORDERS = 'https://github.com/amzn/selling-partner-api-models/blob/main/models/orders-api-model/orders_2026-01-01.json';
+
+    private const FLIPKART = 'https://seller.flipkart.com/api-docs/order-api-docs/OMAPIOverview.html';
+
+    private const OPENCART = 'https://github.com/opencart/opencart';
+
     /** code => [name, kind, status, docs, access note, courier code, capabilities: s supported, p partial, m manual, n not available, u unverified] */
     public static function all(): array
     {
         $files = ['cod_remittance' => ['m', null, 'Import the courier file under Money, COD.'], 'invoices' => ['m', null, 'Import the courier bill under Money, Courier bills.']];
         $s = fn (string $url, array $keys, string $level = 's') => array_fill_keys($keys, [$level, $url, null]);
         $planned = array_fill_keys(['booking', 'tracking'], ['u', null, 'Not built yet.']);
+        $poll = 'Changed orders are read every 5 minutes.';
         $closed = array_fill_keys(['rates', 'booking', 'labels', 'cancel', 'tracking', 'ndr'], ['u', null, 'The API document is given only to account holders. Add it in the integration builder.']);
 
         return [
@@ -48,22 +63,23 @@ final class Catalogue
             'xpressbees' => ['XpressBees', 'courier', 'planned', null, 'XpressBees gives its API document only to account holders. Ask XpressBees for the document and login, then connect it in the integration builder.', 'xpressbees', $closed + $files],
             'shopify' => ['Shopify', 'channel', 'beta', self::SHOPIFY, 'Needs an app from the Shopify Dev Dashboard, installed on your store. Orders older than 60 days need extra permission from Shopify.', null, $s(self::SHOPIFY, ['connection_test', 'orders_read', 'fulfilment_write', 'webhooks'])],
             'woocommerce' => ['WooCommerce', 'channel', 'beta', self::WOO, 'Needs a REST API key with Read/Write access.', null, $s(self::WOO, ['connection_test', 'orders_read', 'webhooks']) + ['fulfilment_write' => ['p', self::WOO, 'WooCommerce has no tracking field, so the AWB goes into the order data and a note to the buyer.']]],
+            'magento' => ['Magento / Adobe Commerce', 'channel', 'beta', self::MAGENTO, 'Needs an integration access token with access to Sales.', null, $s(self::MAGENTO, ['connection_test', 'orders_read', 'fulfilment_write']) + ['webhooks' => ['n', null, $poll]]],
+            'bigcommerce' => ['BigCommerce', 'channel', 'beta', self::BIGCOMMERCE, 'Needs a store-level API account with Orders: modify.', null, $s(self::BIGCOMMERCE, ['connection_test', 'orders_read', 'fulfilment_write', 'webhooks'])],
+            'prestashop' => ['PrestaShop', 'channel', 'beta', self::PRESTASHOP, 'Needs a webservice key. Works with version 8 and 9.', null, $s(self::PRESTASHOP, ['connection_test', 'orders_read', 'fulfilment_write']) + ['webhooks' => ['n', null, $poll]]],
+            'opencart' => ['OpenCart', 'channel', 'beta', self::OPENCART, 'Needs version 4.1 or later and our extension: download it from /downloads/auxoraship.ocmod.zip on this panel. Tried on a real OpenCart 4.1.0.4.', null, $s(self::OPENCART, ['connection_test', 'orders_read', 'fulfilment_write', 'webhooks'])],
+            'wix' => ['Wix', 'channel', 'beta', self::WIX, 'Needs an API key with Manage Orders, and the site ID.', null, $s(self::WIX, ['connection_test', 'fulfilment_write']) + ['orders_read' => ['p', self::WIX, 'Wix does not name the payment method. An unpaid order waits on hold until you confirm cash on delivery.'], 'webhooks' => ['n', null, $poll]]],
+            'amazon_seller' => ['Amazon marketplace orders', 'channel', 'beta', self::AMAZON_ORDERS, 'Needs an Amazon developer app that is authorised for your seller account. Only orders that you ship yourself are read.', null, $s(self::AMAZON_ORDERS, ['connection_test', 'orders_read']) + ['fulfilment_write' => ['p', self::AMAZON_ORDERS, 'One tracking number for each shipment, with the courier as "Other".'], 'webhooks' => ['n', null, $poll]]],
+            'flipkart' => ['Flipkart marketplace orders', 'channel', 'beta', self::FLIPKART, 'Needs a self-access application. Only Self Ship shipments are read, because Flipkart couriers carry all others.', null, $s(self::FLIPKART, ['connection_test']) + ['orders_read' => ['p', self::FLIPKART, 'Flipkart does not always say if an order is cash on delivery. Such an order waits on hold until you confirm it.'],
+                'fulfilment_write' => ['p', self::FLIPKART, 'Only with a courier from the Self Ship list of Flipkart.'], 'webhooks' => ['n', null, $poll]]],
             'test_courier' => ['Test courier', 'courier', 'live', null, 'For trying the panel. It contacts nobody, moves no parcel and every number starts with TEST.', null, array_fill_keys(['connection_test', 'rates', 'serviceability', 'booking', 'return_booking', 'pickup', 'cancel', 'ndr'], ['m', null, 'Test only.'])],
             'bluedart' => ['Blue Dart', 'courier', 'planned', null, 'Can be connected in the integration builder once you have the API document.', 'bluedart', $planned],
             'india_post' => ['India Post', 'courier', 'planned', null, 'Can be connected in the integration builder once you have the API document.', 'india_post', $planned],
-            'amazon_seller' => ['Amazon marketplace orders', 'channel', 'planned', null, 'Not built yet.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
-            'flipkart' => ['Flipkart marketplace orders', 'channel', 'planned', null, 'Not built yet.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
-            'bigcommerce' => ['BigCommerce', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
-            'opencart' => ['OpenCart', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
-            'prestashop' => ['PrestaShop', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
-            'wix' => ['Wix', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
-            'meesho' => ['Meesho marketplace orders', 'channel', 'planned', null, 'Not built yet.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
+            'meesho' => ['Meesho marketplace orders', 'channel', 'planned', null, 'Meesho has no public API document. Import the order file from the Meesho panel under Orders, Import.', null, ['orders_read' => ['u', null, 'No official document found.']]],
             'dhl' => ['DHL', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'dhl', $planned],
             'fedex' => ['FedEx', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'fedex', $planned],
             'aramex' => ['Aramex', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'aramex', $planned],
             'shiprocket' => ['Shiprocket (aggregator)', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'shiprocket', $planned],
             'shipway' => ['Shipway (aggregator)', 'courier', 'planned', null, 'Can be connected in the integration builder.', 'shipway', $planned],
-            'magento' => ['Magento', 'channel', 'planned', null, 'Can be connected in the integration builder.', null, ['orders_read' => ['u', null, 'Not built yet.']]],
         ];
     }
 

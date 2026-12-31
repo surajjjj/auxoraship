@@ -75,6 +75,9 @@ final class OrderIngestor
                 } else {
                     OrderService::settle($order);
                     Stock::reserve($order);
+                    if (! empty($o['hold_reason'])) {
+                        OrderService::hold($order, $o['hold_reason'], $source);
+                    }
                 }
                 self::log($order, 'read', 'succeeded', $o);
                 Outbox::emit('order.created', $order, OrderView::event($order));
@@ -104,6 +107,11 @@ final class OrderIngestor
                 self::log($order, 'read', 'succeeded', $o);
 
                 return ['order' => $order, 'result' => $changed ? 'updated' : 'unchanged'];
+            }
+            if (! empty($o['payment_unsure'])) {
+                // The store does not say how the buyer pays, so what a person entered here stays.
+                $cod = min($order->cod_amount_minor, $total);
+                $money = ['cod_amount_minor' => $cod, 'payment_method' => $cod === 0 ? 'prepaid' : ($cod < $total ? 'partial_cod' : 'cod'), 'payment_status' => $order->payment_status] + $money;
             }
             $order->update($money + ['customer_id' => $customer?->id ?? $order->customer_id]);
             Stock::release($order);

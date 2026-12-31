@@ -1,0 +1,71 @@
+{
+ "order_id": 901,
+ "added": 1798730536,
+ "modified": 1798730536,
+ "order_status_id": 1,
+ "cancelled": false,
+ "order_status": "Pending",
+ "email": "asha@example.com",
+ "telephone": "9876543210",
+ "comment": "",
+ "currency_code": "INR",
+ "currency_value": "1.00000000",
+ "total": "1230.0000",
+ "payment_method": {
+  "name": "Cash On Delivery",
+  "code": "cod.cod"
+ },
+ "shipping_method": {
+  "name": "Flat",
+  "code": "flat.flat"
+ },
+ "payment_firstname": "Asha",
+ "payment_lastname": "Rao",
+ "payment_company": "",
+ "payment_address_1": "12 MG Road",
+ "payment_address_2": "",
+ "payment_city": "Mumbai",
+ "payment_postcode": "400001",
+ "payment_zone": "Maharashtra",
+ "payment_iso_code_2": "IN",
+ "shipping_firstname": "Asha",
+ "shipping_lastname": "Rao &amp; Sons",
+ "shipping_company": "",
+ "shipping_address_1": "12 MG Road",
+ "shipping_address_2": "",
+ "shipping_city": "Mumbai",
+ "shipping_postcode": "400001",
+ "shipping_zone": "Maharashtra",
+ "shipping_iso_code_2": "IN",
+ "pending": true,
+ "products": [
+  {
+   "order_product_id": 1,
+   "product_id": 40,
+   "name": "iPhone",
+   "model": "product 11",
+   "options": [],
+   "quantity": 2,
+   "price": "500.0000",
+   "tax": "90.0000"
+  }
+ ],
+ "totals": [
+  {
+   "code": "sub_total",
+   "value": "1000.0000"
+  },
+  {
+   "code": "shipping",
+   "value": "50.0000"
+  },
+  {
+   "code": "tax",
+   "value": "180.0000"
+  },
+  {
+   "code": "total",
+   "value": "1230.0000"
+  }
+ ]
+}

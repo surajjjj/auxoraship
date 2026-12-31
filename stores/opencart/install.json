@@ -1,0 +1,7 @@
+{
+  "name": "Auxoraship",
+  "description": "Sends orders to Auxoraship and brings tracking numbers back to the order.",
+  "version": "1.0",
+  "author": "Auxoraship",
+  "link": ""
+}

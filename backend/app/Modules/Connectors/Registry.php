@@ -11,7 +11,7 @@ final class Registry
 {
     public const COURIERS = [Couriers\Delhivery::class, Couriers\Shadowfax::class, Couriers\AmazonShipping::class, Couriers\Ekart::class, Couriers\TestCourier::class];
 
-    public const CHANNELS = [Channels\Shopify::class, Channels\WooCommerce::class];
+    public const CHANNELS = [Channels\Shopify::class, Channels\WooCommerce::class, Channels\Magento::class, Channels\BigCommerce::class, Channels\PrestaShop::class, Channels\Wix::class, Channels\AmazonSeller::class, Channels\Flipkart::class, Channels\OpenCart::class];
 
     /** @return class-string<CourierAdapter|ChannelAdapter>|null */
     public static function classFor(string $code): ?string

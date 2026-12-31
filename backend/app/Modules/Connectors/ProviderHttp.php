@@ -14,9 +14,9 @@ use Illuminate\Support\Str;
 /** Every call to a store or courier goes through here: it is limited, paused when the provider is down, and logged without secrets. */
 final class ProviderHttp
 {
-    private const SECRET = '/(pass(word)?|secret|token|api[_-]?key|authorization|licen[cs]e|client_id|consumer|signature|access)/i';
+    private const SECRET = '/(pass(word)?|secret|token|api[_-]?key|authorization|licen[cs]e|client_id|consumer|signature|access|accountpin)/i';
 
-    private const PERSONAL = '/^(name|.*_name|phone|mobile|contact.*|alternate_contact|email|add|address.*|.*address|address_line.*|addressLine\d|phoneNumber|line[12]|first_name|last_name|firstName|lastName)$/i';
+    private const PERSONAL = '/^(name|.*_name|phone|mobile|contact.*|alternate_contact|email|add|address.*|.*address|address_line.*|addressLine\d|phoneNumber|line[12]|first_name|last_name|.*firstName|.*lastName|telephone|.*_address_\d|street.*|buyer.*|recipient.*|cellphone|emailaddress|gstin)$/i';
 
     private string $correlation;
 
