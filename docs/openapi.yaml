@@ -4762,6 +4762,11 @@ components:
           type: integer
         total_minor:
           type: integer
+        wallet_price_minor:
+          type:
+          - integer
+          - 'null'
+          description: What the prepaid wallet pays for this shipment. Null while the wallet is switched off.
         currency:
           type: string
         eta_days:
@@ -4807,6 +4812,27 @@ components:
           type: integer
         volumetric_weight_g:
           type: integer
+        wallet:
+          type:
+          - object
+          - 'null'
+          description: The prepaid wallet of the company. Null while it is switched off.
+          properties:
+            mode:
+              type: string
+              enum:
+              - prepaid
+              - exempt
+            balance_minor:
+              type: integer
+            held_minor:
+              type: integer
+            available_minor:
+              type: integer
+            low_balance_minor:
+              type:
+              - integer
+              - 'null'
         quotes:
           type: array
           items:

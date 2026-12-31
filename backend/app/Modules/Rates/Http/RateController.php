@@ -8,6 +8,7 @@ use App\Models\IntegrationAccount;
 use App\Models\RateCard;
 use App\Models\RateCardSlab;
 use App\Models\RateCardSurcharge;
+use App\Modules\Prepaid\Prepaid;
 use App\Modules\Rates\Allocator;
 use App\Modules\Rates\CardPricer;
 use App\Modules\Rates\RateEngine;
@@ -107,6 +108,7 @@ final class RateController
 
     public function updateService(Request $r, string $id)
     {
+        Prepaid::guardPrices();
         $s = CourierService::findOrFail($id);
         $s->fill($r->validate(self::SERVICE));
         Audit::save('courier_service.updated', $s);
@@ -117,6 +119,7 @@ final class RateController
     /** Couriers from the integration builder have no list of services, so a person adds them. */
     public function storeService(Request $r)
     {
+        Prepaid::guardPrices();
         $d = $r->validate(array_map(fn ($x) => str_replace('sometimes|', '', $x), self::SERVICE) + ['integration_account_id' => 'required|uuid', 'provider_service_code' => 'required|string|max:60']);
         $a = IntegrationAccount::where('kind', 'courier')->findOrFail($d['integration_account_id']);
         if (! $a->custom_connector_version_id) {
@@ -158,6 +161,7 @@ final class RateController
 
     private function saveCard(RateCard $c, Request $r, int $status)
     {
+        Prepaid::guardPrices();
         $d = $r->validate(['name' => 'required|string|max:120', 'courier_service_id' => 'required|uuid', 'currency' => 'string|size:3', 'valid_from' => 'required|date', 'valid_to' => 'nullable|date|after_or_equal:valid_from', 'fuel_bp' => 'integer|min:0|max:10000', 'gst_bp' => 'required|integer|min:0|max:5000', 'cod_fixed_minor' => 'integer|min:0', 'cod_bp' => 'integer|min:0|max:5000',
             'slabs' => 'array|max:500', 'slabs.*.zone' => ['required', 'regex:/^([A-E]|INT|[A-Z]{2})$/'], 'slabs.*.direction' => 'required|in:forward,reverse,rto', 'slabs.*.base_weight_g' => 'required|integer|min:1', 'slabs.*.base_price_minor' => 'required|integer|min:0', 'slabs.*.step_weight_g' => 'required|integer|min:1', 'slabs.*.step_price_minor' => 'required|integer|min:0',
             'surcharges' => 'array|max:50', 'surcharges.*.code' => 'required|string|max:60|distinct', 'surcharges.*.calculation' => 'required|in:fixed,percent,per_kg', 'surcharges.*.value' => 'required|integer|min:0', 'surcharges.*.condition' => 'nullable|array']);
@@ -181,6 +185,8 @@ final class RateController
 
     public function activateCard(string $id)
     {
+        Prepaid::guardPrices();
+
         return DB::transaction(function () use ($id) {
             $c = RateCard::where('status', 'draft')->findOrFail($id);
             if (! RateCardSlab::where('rate_card_id', $c->id)->where('direction', 'forward')->exists()) {
@@ -205,6 +211,7 @@ final class RateController
 
     public function retireCard(string $id)
     {
+        Prepaid::guardPrices();
         $c = RateCard::findOrFail($id);
         $c->status = 'retired';
         Audit::save('rate_card.retired', $c);

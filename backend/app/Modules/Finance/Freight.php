@@ -6,6 +6,7 @@ use App\Models\RtoRecord;
 use App\Models\Shipment;
 use App\Models\ShipmentCharge;
 use App\Models\Warehouse;
+use App\Modules\Prepaid\Prepaid;
 use App\Modules\Rates\CardPricer;
 use App\Modules\Rates\Zone;
 
@@ -48,6 +49,7 @@ final class Freight
         if ($p) {
             Ledger::post("rto-estimate:{$s->id}", 'freight_estimate', ['5100' => $p['total_minor'] - $p['tax_minor'], '1400' => $p['tax_minor'], '2110' => -$p['total_minor']], 'shipments', $s->id, $card->currency, "RTO {$s->number}");
             ShipmentCharge::create(['shipment_id' => $s->id, 'stage' => 'booked', 'type' => 'rto_freight', 'amount_minor' => $p['total_minor'], 'currency' => $card->currency]);
+            Prepaid::rto($s, $p['total_minor'], $card->currency);
             RtoRecord::where('shipment_id', $s->id)->update(['rto_charge_minor' => $p['total_minor']]);
         }
     }

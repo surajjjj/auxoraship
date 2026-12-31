@@ -23,6 +23,7 @@ use App\Modules\Finance\Freight;
 use App\Modules\Finance\Invoicing;
 use App\Modules\Orders\OrderService;
 use App\Modules\Orders\PushTracking;
+use App\Modules\Prepaid\Prepaid;
 use App\Modules\Rates\Allocator;
 use App\Modules\Rates\RateEngine;
 use App\Support\Actor;
@@ -123,7 +124,10 @@ final class BookingService
             $n = (int) BookingAttempt::where('shipment_id', $s->id)->max('attempt') + 1;
             $s->update(['status' => 'booking', 'courier_service_id' => $svc->id, 'rate_quote_id' => $quote->id, 'is_test' => $sandbox, 'chargeable_weight_g' => $quote->chargeable_weight_g]);
 
-            return BookingAttempt::create(['shipment_id' => $s->id, 'attempt' => $n, 'status' => 'sent', 'idempotency_key' => $n === 1 ? $s->number : "{$s->number}-R$n"]);
+            $a = BookingAttempt::create(['shipment_id' => $s->id, 'attempt' => $n, 'status' => 'sent', 'idempotency_key' => $n === 1 ? $s->number : "{$s->number}-R$n"]);
+            Prepaid::reserve($s, $a, $quote);
+
+            return $a;
         });
         BookShipment::dispatch($attempt->id);
 
@@ -180,6 +184,7 @@ final class BookingService
             }
             $a->update(['status' => 'rejected', 'provider_request_id' => $r->requestId, 'error_code' => $r->code, 'error_message' => $r->message, 'resolved_at' => now()]);
             $s->update(['status' => 'booking_failed']);
+            Prepaid::release($a);
             Outbox::emit('shipment.booking_failed', $s, ShipmentView::event($s) + ['error' => $r->message]);
         });
     }
@@ -197,6 +202,7 @@ final class BookingService
         ShipmentService::countFulfilled($s, 1);
         ShipmentService::resolveExceptions($s, ['booking_unknown']);
         Freight::estimate($s);
+        Prepaid::charge($s, $a);
         if (! empty($r->data['label'])) {
             Documents::store('label', $r->data['label']['content'], $r->data['label']['mime'], $s, 'provider');
         }
@@ -237,6 +243,7 @@ final class BookingService
             }
             $a->update(['status' => 'resolved_not_booked', 'resolved_at' => now(), 'error_message' => $why, 'provider_request_id' => $requestId ?? $a->provider_request_id]);
             $s->update(['status' => 'booking_failed']);
+            Prepaid::release($a);
             ShipmentService::resolveExceptions($s, ['booking_unknown']);
         });
     }
@@ -315,6 +322,7 @@ final class BookingService
         $s->update(['status' => 'cancelled']);
         ShipmentService::countFulfilled($s, -1);
         Freight::cancelEstimate($s);
+        Prepaid::cancelled($s);
         if ($left) {
             ShipmentService::exception($s, 'other', 'Cancelled after it left the warehouse. Check that the parcel came back and correct the stock.');
         }

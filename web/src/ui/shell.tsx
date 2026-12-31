@@ -15,7 +15,7 @@ const NAV: [string, [string, string, string][]][] = [
   ["Ship", [["/orders", "Orders", "orders:read"], ["/shipments", "Shipments", "shipments:read"], ["/pickups", "Pickups and manifests", "shipments:read"], ["/couriers", "Compare couriers", "rates:read"], ["/tracking", "Tracking", "tracking:read"], ["/pack", "Pack station", "shipments:write"]]],
   ["Resolve", [["/ndr", "NDR", "ndr:read"], ["/rto", "RTO", "ndr:read"], ["/returns", "Returns", "returns:read"]]],
   ["Stock", [["/warehouse", "Warehouse", "inventory:read"], ["/inventory", "Inventory", "inventory:read"]]],
-  ["Money", [["/cod", "COD", "finance:read"], ["/finance", "Finance", "finance:read"], ["/invoices", "Invoices", "finance:read"], ["/reconciliation", "Reconciliation", "finance:read"]]],
+  ["Money", [["/wallet", "Wallet", "finance:read"], ["/cod", "COD", "finance:read"], ["/finance", "Finance", "finance:read"], ["/invoices", "Invoices", "finance:read"], ["/reconciliation", "Reconciliation", "finance:read"]]],
   ["Improve", [["/automation", "Automation", "automation:read"], ["/reports", "Reports", "analytics:read"], ["/insights", "AI analytics", "analytics:read"]]],
   ["Set up", [["/imports", "File imports", ""], ["/team", "Team", "admin:read"], ["/permissions", "Permissions", "admin:read"], ["/settings", "Settings", "admin:read integrations:read webhooks:read"]]],
 ];
@@ -32,7 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className="shell">
       <nav className={`side ${menu ? "open" : ""}`} aria-label="Main">
         <Logo />
-        {NAV.map(([group, items]) => { const l = items.filter((i) => can(i[2])); return l.length > 0 && <section key={group}>{group && <b>{group}</b>}{l.map(([href, name]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{name}</Link>)}</section>; })}
+        {NAV.map(([group, items]) => { const l = items.filter((i) => can(i[2]) && (i[0] !== "/wallet" || me.data!.wallet_on)); return l.length > 0 && <section key={group}>{group && <b>{group}</b>}{l.map(([href, name]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{name}</Link>)}</section>; })}
         {me.data.user.is_platform_admin && <section><b>Auxoraship</b><Link href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Platform</Link></section>}
       </nav>
       {menu && <div className="shade" onClick={() => setMenu(false)} />}

@@ -9,6 +9,8 @@ use App\Modules\Connectors\Vault;
 use App\Modules\Platform\Housekeeping;
 use App\Modules\Platform\Monitor;
 use App\Modules\Platform\TenantSetup;
+use App\Modules\Prepaid\Razorpay;
+use App\Modules\Prepaid\Rules;
 use App\Modules\Tracking\Tracker;
 use App\Support\Tenancy;
 use Illuminate\Support\Facades\Artisan;
@@ -74,7 +76,7 @@ Artisan::command('auxoraship:rewrap', function () {
     Tenancy::each(function () use (&$n) {
         $n += Vault::rewrap();
     });
-    $n += PlatformApps::rewrap() + Monitor::rewrap();
+    $n += PlatformApps::rewrap() + Monitor::rewrap() + Rules::rewrap() + Razorpay::rewrap();
     $this->info("$n secrets now use the newest key.");
 })->purpose('After adding a new CREDENTIAL_KEYS entry: move all stored secrets to it');
 

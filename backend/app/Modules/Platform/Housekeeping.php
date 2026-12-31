@@ -28,6 +28,7 @@ use App\Modules\Files\PullFiles;
 use App\Modules\Finance\RunReconciliation;
 use App\Modules\Orders\CodConfirm;
 use App\Modules\Orders\PullOrders;
+use App\Modules\Prepaid\Recharges;
 use App\Modules\Shipments\BookingService;
 use App\Modules\Shipments\BookShipment;
 use App\Modules\Shipments\ShipmentService;
@@ -61,6 +62,7 @@ final class Housekeeping
                 $kind === 'service' ? PullFiles::dispatch($id) : PullOrders::dispatch($id);
             }
         }
+        Recharges::watch();
         // The worker died in the middle of a booking. Nobody knows what the courier did, so it is never sent again.
         foreach (BookingAttempt::where('status', 'sent')->where('created_at', '<', now()->subMinutes(5))->get() as $a) {
             if ($a->provider_reference === 'sending') {

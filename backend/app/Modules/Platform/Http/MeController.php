@@ -8,6 +8,7 @@ use App\Models\UserMfaMethod;
 use App\Modules\Connectors\Vault;
 use App\Modules\Platform\Access;
 use App\Modules\Platform\Totp;
+use App\Modules\Prepaid\Rules;
 use App\Support\Actor;
 use App\Support\Audit;
 use App\Support\Problem;
@@ -35,6 +36,7 @@ final class MeController
             'scopes' => $a['scopes'] === ['*'] ? array_keys(Access::SCOPES) : $a['scopes'],
             'roles' => $a['roles'], 'must_enable_mfa' => $a['must_enable_mfa'],
             'unread' => Notification::where('user_id', $u->id)->where('channel', 'in_app')->where('status', '!=', 'read')->count(),
+            'wallet_on' => Rules::on(),
             'test_courier_enabled' => (bool) config('auxoraship.test_courier_enabled'),
         ]);
     }

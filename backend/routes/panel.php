@@ -15,6 +15,7 @@ use App\Modules\OAuth\OAuthController as OAuth;
 use App\Modules\Orders\Http\OrderController as Orders;
 use App\Modules\Platform\Http\MeController as Me;
 use App\Modules\Platform\Http\TeamController as Team;
+use App\Modules\Prepaid\Http\WalletController as Prepaid;
 use App\Modules\Rates\Http\RateController as Rates;
 use App\Modules\Returns\Http\ReturnController as Returns;
 use App\Modules\Shipments\Http\ShipmentController as Shipments;
@@ -112,6 +113,10 @@ $can('returns:write', function () {
     Route::post('rtos/{id}/receive', [Ndr::class, 'receiveRto']);
 });
 $can('finance:read', function () {
+    Route::get('wallet', [Prepaid::class, 'show']);
+    Route::get('wallet/entries', [Prepaid::class, 'entries']);
+    Route::get('wallet/recharges', [Prepaid::class, 'recharges']);
+    Route::get('wallet/recharges/{id}', [Prepaid::class, 'showRecharge']);
     Route::get('ledger-accounts', [Finance::class, 'accounts']);
     Route::get('wallets/{id}/transactions', [Finance::class, 'walletTransactions']);
     Route::get('courier-invoices/{id}/lines', [Finance::class, 'billLines']);
@@ -122,6 +127,9 @@ $can('finance:read', function () {
     Route::get('reconciliations', [Finance::class, 'reconciliations']);
 });
 $can('finance:write', function () {
+    Route::patch('wallet', [Prepaid::class, 'update']);
+    Route::post('wallet/recharges', [Prepaid::class, 'start'])->middleware('throttle:10,1');
+    Route::post('wallet/recharges/{id}/confirm', [Prepaid::class, 'confirm'])->middleware('throttle:30,1');
     Route::patch('wallets/{id}', [Finance::class, 'updateWallet']);
     Route::post('wallets/{id}/transactions', [Finance::class, 'addWalletTransaction']);
     Route::post('courier-invoice-lines/{id}/accept', [Finance::class, 'acceptLine']);
