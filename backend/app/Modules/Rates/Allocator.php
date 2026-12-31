@@ -20,6 +20,12 @@ final class Allocator
     public static function suggest(RateRequest $req, ?Order $order): array
     {
         $quotes = RateQuote::where('rate_request_id', $req->id)->where('status', 'quoted')->get()->sortBy(fn ($q) => $q->source === 'provider_api' ? 0 : 1)->unique('courier_service_id');
+        // A test courier is suggested only when no real courier is there, and never for a real store order.
+        $test = CourierService::whereIn('id', $quotes->pluck('courier_service_id'))->whereHas('integrationAccount', fn ($q) => $q->where('environment', 'sandbox'))->pluck('id')->all();
+        $real = $quotes->whereNotIn('courier_service_id', $test);
+        if ($real->isNotEmpty() || ($order && $order->salesChannel?->type === 'connected')) {
+            $quotes = $real;
+        }
         $facts = $order ? Facts::order($order) : ['order' => ['payment_method' => $req->payment_method, 'cod_amount' => $req->cod_amount_minor / 100, 'total' => $req->declared_value_minor / 100, 'weight_g' => $req->actual_weight_g], 'destination' => ['postal_code' => $req->destination_postal, 'zone' => Zone::of($req->origin_postal, $req->destination_postal)]];
         foreach (AllocationRule::where('is_active', true)->orderBy('priority')->get() as $rule) {
             if (! Conditions::match($rule->conditions ?? [], $facts)) {

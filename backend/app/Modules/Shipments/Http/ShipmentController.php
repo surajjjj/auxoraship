@@ -167,7 +167,7 @@ final class ShipmentController
 
     public function jobStatus(string $id)
     {
-        if ($j = BulkJob::find($id)) {
+        if ($j = BulkJob::when(Scope::sandbox(), fn ($q) => $q->where('created_by', null))->find($id)) {
             $out = self::job($j);
             $doc = collect($j->results)->firstWhere('document_id');
 
@@ -177,7 +177,10 @@ final class ShipmentController
             return response()->json(\App\Modules\Files\Http\FileController::import($j, true));
         }
 
-        return response()->json(\App\Modules\Files\Http\FileController::report(ReportExport::findOrFail($id)));
+        $e = ReportExport::findOrFail($id);
+        \App\Modules\Intelligence\Http\InsightController::type($e->type);
+
+        return response()->json(\App\Modules\Files\Http\FileController::report($e));
     }
 
     public function documents(Request $r, string $id)
