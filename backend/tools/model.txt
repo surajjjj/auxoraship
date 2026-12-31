@@ -1,0 +1,368 @@
+# MODULE name
+# T table [global|tenant] [log] : description
+# column lines: name type[!] [=default] [->table] [in:a,b]   ('!' = not null)
+# uq(...)  ix(...)  ck(...)
+M Platform and access
+T plans global : Subscription plans that Auxoraship sells
+code text! ; name text! ; monthly_price_minor bigint! =0 ; currency char(3)! ='INR' ; limits jsonb! ='{}' ; is_active boolean! =true
+uq(code)
+T tenants global : A seller company, the unit of isolation
+name text! ; legal_name text ; slug text! ; gstin text ; pan text ; country char(2)! ='IN' ; currency char(3)! ='INR' ; timezone text! ='Asia/Kolkata' ; status text! ='trial' in:trial,active,past_due,suspended,closed ; data_region text! ='in' ; settings jsonb! ='{}'
+uq(slug)
+T users global : A person who signs in, may belong to several tenants
+email text! ; password_hash text ; full_name text! ; phone text ; email_verified_at timestamptz ; mfa_required boolean! =false ; status text! ='active' in:active,locked,disabled ; last_login_at timestamptz ; is_platform_admin boolean! =false
+uqx(lower(email))
+T user_mfa_methods global : TOTP, passkey and recovery-code methods
+user_id uuid! ->users ; type text! in:totp,passkey,recovery_codes ; secret_ciphertext bytea! ; label text ; confirmed_at timestamptz ; last_used_at timestamptz
+ix(user_id)
+T permissions global : Fixed list of permission codes
+code text! ; module text! ; description text!
+uq(code)
+T memberships tenant : Links a user to a tenant
+user_id uuid! ->users ; status text! ='invited' in:invited,active,suspended ; invited_by uuid ->users ; joined_at timestamptz ; warehouse_scope uuid[]
+uq(tenant_id,user_id) ; ix(user_id)
+T roles tenant : System and custom roles
+code text! ; name text! ; is_system boolean! =false
+uq(tenant_id,code)
+T role_permissions tenant : Permissions granted by a role
+role_id uuid! ->roles! ; permission_id uuid! ->permissions
+uq(tenant_id,role_id,permission_id)
+T membership_roles tenant : Roles held by a member
+membership_id uuid! ->memberships! ; role_id uuid! ->roles!
+uq(tenant_id,membership_id,role_id)
+T subscriptions tenant : The plan a tenant is on
+plan_id uuid! ->plans ; status text! in:trialing,active,past_due,cancelled ; period_start date! ; period_end date! ; external_ref text
+uqx(tenant_id) where status in ('trialing','active','past_due')
+T api_clients tenant : A developer application of the tenant
+name text! ; environment text! ='sandbox' in:sandbox,live ; status text! ='active' in:active,disabled ; allowed_ips inet[] ; rate_limit_per_minute integer! =120 ; created_by uuid ->users
+ix(tenant_id,environment)
+T api_keys tenant : Hashed API keys, shown once at creation
+api_client_id uuid! ->api_clients! ; prefix text! ; key_hash bytea! ; scopes text[]! ='{}' ; expires_at timestamptz ; last_used_at timestamptz ; revoked_at timestamptz
+uq(prefix) ; ix(tenant_id,api_client_id)
+T idempotency_keys tenant : Stored result of each write request
+api_client_id uuid ->api_clients! ; key text! ; method text! ; path text! ; request_hash bytea! ; response_status integer ; response_body jsonb ; expires_at timestamptz!
+uqn(tenant_id,api_client_id,key) ; ix(expires_at)
+T api_usage_daily tenant : Request counts for usage analytics
+api_client_id uuid! ->api_clients! ; usage_date date! ; route text! ; request_count bigint! =0 ; error_count bigint! =0 ; p95_ms integer
+uq(tenant_id,api_client_id,usage_date,route)
+T audit_logs tenant log : Who did what, append only
+actor_type text! in:user,api_client,system,automation,support ; actor_id uuid ; action text! ; subject_type text! ; subject_id uuid ; before_data jsonb ; after_data jsonb ; ip inet ; user_agent text ; request_id text
+ix(tenant_id,created_at desc) ; ix(tenant_id,subject_type,subject_id)
+T saved_views tenant : Saved filters and column layouts
+user_id uuid ->users ; screen text! ; name text! ; definition jsonb! ; is_shared boolean! =false
+ix(tenant_id,screen)
+M Connectors
+T connectors global : Catalogue of built-in adapters
+code text! ; name text! ; kind text! in:channel,aggregator,courier,file,custom ; status text! ='planned' in:planned,beta,live,suspended,retired ; docs_url text ; access_note text
+uq(code)
+T connector_versions global : Released versions of an adapter
+connector_id uuid! ->connectors ; version text! ; adapter_class text! ; config_schema jsonb! ='{}' ; released_at timestamptz ; retired_at timestamptz
+uq(connector_id,version)
+T connector_capabilities global : What the provider really supports, with evidence
+connector_version_id uuid! ->connector_versions ; capability text! ; support text! in:supported,partial,manual,not_available,unverified ; evidence_url text ; verified_at date ; notes text
+uq(connector_version_id,capability) ; ck(support not in ('supported','partial') or evidence_url is not null)
+T connector_status_maps global : Raw provider status to Auxoraship status
+connector_id uuid! ->connectors ; provider_code text! ; provider_text text ; canonical_status text! ; is_ndr boolean! =false ; ndr_reason text
+uq(connector_id,provider_code)
+T custom_connectors tenant : Connectors made in the integration builder
+name text! ; kind text! in:channel,courier,erp,other ; status text! ='draft' in:draft,active,disabled
+uq(tenant_id,name)
+T custom_connector_versions tenant : Immutable definition of each version
+custom_connector_id uuid! ->custom_connectors! ; version integer! ; base_url text! ; auth_type text! in:none,api_key,basic,bearer,oauth2 ; definition jsonb! ; published_at timestamptz ; created_by uuid ->users
+uq(tenant_id,custom_connector_id,version)
+T custom_connector_tests tenant : Connection and sample payload test runs
+custom_connector_version_id uuid! ->custom_connector_versions! ; operation text! ; request_redacted jsonb ; response_redacted jsonb ; succeeded boolean! ; error text
+ix(tenant_id,custom_connector_version_id)
+T integration_accounts tenant : A connected store, courier or ERP account
+connector_version_id uuid ->connector_versions ; custom_connector_version_id uuid ->custom_connector_versions! ; kind text! in:channel,courier,erp ; label text! ; external_account_id text ; environment text! ='live' in:sandbox,live ; status text! ='pending' in:pending,active,error,disabled,revoked ; last_error text ; last_success_at timestamptz ; settings jsonb! ='{}'
+ck(num_nonnulls(connector_version_id,custom_connector_version_id)=1) ; uqx(tenant_id,connector_version_id,environment,external_account_id) where external_account_id is not null ; ix(tenant_id,kind,status)
+T integration_credentials tenant : Encrypted keys and tokens
+integration_account_id uuid! ->integration_accounts! ; credential_type text! in:api_key,basic,oauth_access,oauth_refresh,webhook_secret,certificate ; ciphertext bytea! ; wrapped_data_key bytea! ; kms_key_id text! ; expires_at timestamptz ; rotated_at timestamptz ; superseded_at timestamptz
+uqx(tenant_id,integration_account_id,credential_type) where superseded_at is null ; ix(expires_at)
+T sync_cursors tenant : Where polling has reached
+integration_account_id uuid! ->integration_accounts! ; resource text! ; cursor_value text ; last_polled_at timestamptz ; next_poll_at timestamptz
+uq(tenant_id,integration_account_id,resource) ; ix(next_poll_at)
+T sync_runs tenant : Each poll, import or reconcile run
+integration_account_id uuid! ->integration_accounts! ; resource text! ; mode text! in:webhook,poll,backfill,reconcile,manual ; status text! in:running,succeeded,partial,failed ; read_count integer! =0 ; changed_count integer! =0 ; error_count integer! =0 ; error text ; finished_at timestamptz
+ix(tenant_id,integration_account_id,created_at desc)
+T provider_requests tenant log : Redacted log of calls to providers
+integration_account_id uuid! ->integration_accounts! ; operation text! ; method text! ; url text! ; request_redacted jsonb ; response_status integer ; response_redacted jsonb ; duration_ms integer ; correlation_id text
+ix(tenant_id,integration_account_id,created_at desc) ; ix(tenant_id,correlation_id)
+M Orders and products
+T sales_channels tenant : A store or marketplace shown to the seller
+integration_account_id uuid ->integration_accounts! ; name text! ; type text! in:connected,manual,api,file ; default_warehouse_id uuid ->warehouses! ; import_from timestamptz ; is_active boolean! =true
+uq(tenant_id,name)
+T customers tenant : Buyer, one row per phone per tenant
+name text ; phone_e164 text ; email text ; phone_hash bytea ; order_count integer! =0 ; rto_count integer! =0 ; is_blocked boolean! =false ; anonymised_at timestamptz
+uqx(tenant_id,phone_hash) where phone_hash is not null
+T products tenant : Product master
+name text! ; brand text ; category text ; hsn_code text ; tax_rate_bp integer ; is_active boolean! =true
+ix(tenant_id,name)
+T skus tenant : Sellable variant with weight and size
+product_id uuid! ->products! ; code text! ; barcode text ; weight_g integer ; length_mm integer ; width_mm integer ; height_mm integer ; cost_minor bigint ; is_active boolean! =true
+uq(tenant_id,code) ; uqx(tenant_id,barcode) where barcode is not null
+T channel_listings tenant : Maps a channel product to a SKU
+sales_channel_id uuid! ->sales_channels! ; sku_id uuid ->skus! ; external_product_id text! ; external_variant_id text! ='' ; external_sku text
+uq(tenant_id,sales_channel_id,external_product_id,external_variant_id)
+T orders tenant : The normalised order
+sales_channel_id uuid! ->sales_channels! ; customer_id uuid ->customers! ; external_order_id text! ; order_number text! ; status text! ='new' in:new,on_hold,ready,processing,completed,cancelled ; fulfillment_status text! ='unfulfilled' in:unfulfilled,partial,fulfilled,returned ; payment_method text! in:prepaid,cod,partial_cod ; payment_status text! ='pending' in:pending,paid,partially_paid,refunded ; currency char(3)! ; subtotal_minor bigint! ; discount_minor bigint! =0 ; shipping_minor bigint! =0 ; tax_minor bigint! =0 ; total_minor bigint! ; cod_amount_minor bigint! =0 ; warehouse_id uuid ->warehouses! ; placed_at timestamptz! ; source_updated_at timestamptz ; source_version text ; cancelled_at timestamptz ; tags text[]! ='{}' ; notes text
+uq(tenant_id,sales_channel_id,external_order_id) ; ix(tenant_id,status,placed_at desc) ; ix(tenant_id,customer_id) ; ck(total_minor>=0 and cod_amount_minor between 0 and total_minor) ; ck(payment_method<>'prepaid' or cod_amount_minor=0)
+T order_addresses tenant : Billing and shipping address snapshot
+order_id uuid! ->orders! ; type text! in:shipping,billing ; name text! ; phone_e164 text ; line1 text! ; line2 text ; landmark text ; city text ; state text ; postal_code text ; country char(2)! ; latitude numeric(9,6) ; longitude numeric(9,6) ; quality text! ='unchecked' in:unchecked,ok,warning,invalid
+uq(tenant_id,order_id,type)
+T order_items tenant : Line items
+order_id uuid! ->orders! ; sku_id uuid ->skus! ; external_item_id text! ; name text! ; quantity integer! ; fulfilled_quantity integer! =0 ; cancelled_quantity integer! =0 ; returned_quantity integer! =0 ; unit_price_minor bigint! ; discount_minor bigint! =0 ; tax_minor bigint! =0 ; total_minor bigint! ; hsn_code text
+uq(tenant_id,order_id,external_item_id) ; ck(quantity>0 and fulfilled_quantity>=0 and cancelled_quantity>=0 and fulfilled_quantity+cancelled_quantity<=quantity and returned_quantity between 0 and fulfilled_quantity)
+T order_charges tenant : Tax, discount and fee lines
+order_id uuid! ->orders! ; type text! in:tax,discount,shipping,cod_fee,other ; code text ; label text! ; rate_bp integer ; amount_minor bigint!
+ix(tenant_id,order_id)
+T order_events tenant log : Status and edit history
+order_id uuid! ->orders! ; event_type text! ; from_status text ; to_status text ; source text! ; data jsonb
+ix(tenant_id,order_id,created_at)
+T order_sync_events tenant log : What was read from or written to the channel
+order_id uuid! ->orders! ; direction text! in:inbound,outbound ; operation text! ; status text! in:succeeded,failed,skipped ; external_version text ; error text ; payload_ref text
+ix(tenant_id,order_id,created_at desc)
+T import_jobs tenant : CSV, Excel and SFTP imports
+type text! in:orders,products,inventory,rate_card,courier_invoice,cod_remittance ; file_key text! ; file_sha256 bytea! ; status text! ='queued' in:queued,validating,importing,completed,failed ; total_rows integer ; failed_rows integer ; created_by uuid ->users
+uq(tenant_id,type,file_sha256)
+T import_job_errors tenant : Row errors from an import
+import_job_id uuid! ->import_jobs! ; row_number integer! ; field text ; message text!
+ix(tenant_id,import_job_id)
+M Warehouse and inventory
+T warehouses tenant : Ship-from and return location
+code text! ; name text! ; contact_name text ; phone text ; line1 text! ; line2 text ; city text! ; state text! ; postal_code text! ; country char(2)! ='IN' ; gstin text ; timezone text! ='Asia/Kolkata' ; cutoff_time time ; is_return_location boolean! =true ; is_active boolean! =true
+uq(tenant_id,code)
+T warehouse_provider_locations tenant : The same warehouse registered with a courier
+warehouse_id uuid! ->warehouses! ; integration_account_id uuid! ->integration_accounts! ; provider_location_id text! ; status text! ='pending' in:pending,verified,rejected ; verified_at timestamptz
+uq(tenant_id,warehouse_id,integration_account_id)
+T locations tenant : Zone, rack and bin
+warehouse_id uuid! ->warehouses! ; parent_id uuid ->locations! ; code text! ; type text! in:zone,rack,bin,staging,quarantine ; barcode text ; is_pickable boolean! =true
+uq(tenant_id,warehouse_id,code)
+T inventory_levels tenant : Current stock per bin and SKU
+warehouse_id uuid! ->warehouses! ; location_id uuid! ->locations! ; sku_id uuid! ->skus! ; on_hand integer! =0 ; reserved integer! =0 ; damaged integer! =0 ; lock_version integer! =0
+uq(tenant_id,location_id,sku_id) ; ix(tenant_id,sku_id,warehouse_id) ; ck(on_hand>=0 and reserved>=0 and damaged>=0 and reserved<=on_hand)
+T inventory_reservations tenant : Stock held for an order line
+order_item_id uuid! ->order_items! ; inventory_level_id uuid! ->inventory_levels! ; quantity integer! ; status text! ='held' in:held,picked,released,consumed ; expires_at timestamptz
+ix(tenant_id,order_item_id) ; ck(quantity>0)
+T inventory_movements tenant log : Every stock change, append only
+sku_id uuid! ->skus! ; location_id uuid! ->locations! ; quantity integer! ; reason text! in:receipt,sale,return,transfer_in,transfer_out,adjustment,damage ; reference_type text ; reference_id uuid ; actor_id uuid
+ix(tenant_id,sku_id,created_at desc) ; ck(quantity<>0)
+T stock_transfers tenant : Stock moving between warehouses
+number text! ; from_warehouse_id uuid! ->warehouses! ; to_warehouse_id uuid! ->warehouses! ; status text! ='draft' in:draft,in_transit,received,cancelled
+uq(tenant_id,number) ; ck(from_warehouse_id<>to_warehouse_id)
+T stock_transfer_items tenant : SKUs in a transfer
+stock_transfer_id uuid! ->stock_transfers! ; sku_id uuid! ->skus! ; quantity integer! ; received_quantity integer! =0
+uq(tenant_id,stock_transfer_id,sku_id) ; ck(quantity>0)
+T vendors tenant : Suppliers
+code text! ; name text! ; gstin text ; phone text ; email text ; is_active boolean! =true
+uq(tenant_id,code)
+T purchase_orders tenant : Orders to suppliers
+number text! ; vendor_id uuid! ->vendors! ; warehouse_id uuid! ->warehouses! ; status text! ='draft' in:draft,sent,partial,received,cancelled ; expected_on date
+uq(tenant_id,number)
+T purchase_order_items tenant : SKUs on a purchase order
+purchase_order_id uuid! ->purchase_orders! ; sku_id uuid! ->skus! ; quantity integer! ; received_quantity integer! =0 ; unit_cost_minor bigint!
+uq(tenant_id,purchase_order_id,sku_id) ; ck(quantity>0)
+T pick_lists tenant : Picking work for a warehouse
+number text! ; warehouse_id uuid! ->warehouses! ; status text! ='open' in:open,picking,picked,cancelled ; assigned_to uuid ->users
+uq(tenant_id,number)
+T pick_list_items tenant : Lines to pick
+pick_list_id uuid! ->pick_lists! ; reservation_id uuid! ->inventory_reservations! ; picked_quantity integer! =0
+uq(tenant_id,pick_list_id,reservation_id)
+T scan_events tenant log : Barcode scans at pick, pack and dispatch
+warehouse_id uuid! ->warehouses! ; stage text! in:receive,pick,pack,dispatch,return ; barcode text! ; result text! in:match,mismatch,unknown,duplicate ; package_id uuid ->packages! ; user_id uuid ->users
+ix(tenant_id,warehouse_id,created_at desc)
+M Couriers and rates
+T couriers global : The company that carries the parcel
+code text! ; name text! ; country char(2)! ='IN' ; website text
+uq(code)
+T courier_services tenant : A bookable service on one connected account
+integration_account_id uuid! ->integration_accounts! ; courier_id uuid ->couriers ; provider_service_code text! ; name text! ; mode text! in:surface,air,express,hyperlocal,international ; supports_cod boolean! =false ; supports_reverse boolean! =false ; supports_multi_package boolean! =false ; max_weight_g integer ; volumetric_divisor integer! =5000 ; is_enabled boolean! =true
+uq(tenant_id,integration_account_id,provider_service_code) ; ck(volumetric_divisor>0)
+T postal_codes global : Pincode master
+country char(2)! ; code text! ; city text ; district text ; state text ; is_metro boolean! =false ; is_remote boolean! =false
+uq(country,code)
+T serviceability_cache tenant : Last serviceability answer from a provider
+courier_service_id uuid! ->courier_services! ; origin_postal text! ; destination_postal text! ; direction text! in:forward,reverse ; prepaid boolean! ; cod boolean! ; eta_days integer ; fetched_at timestamptz! ; expires_at timestamptz!
+uq(tenant_id,courier_service_id,origin_postal,destination_postal,direction)
+T rate_cards tenant : Contract prices, versioned by date
+integration_account_id uuid! ->integration_accounts! ; courier_service_id uuid! ->courier_services! ; name text! ; currency char(3)! ; valid_from date! ; valid_to date ; fuel_bp integer! =0 ; gst_bp integer! ; cod_fixed_minor bigint! =0 ; cod_bp integer! =0 ; status text! ='draft' in:draft,active,retired
+ck(valid_to is null or valid_to>=valid_from) ; excl(tenant_id with =, courier_service_id with =, daterange(valid_from,valid_to,'[]') with &&) where status='active'
+T rate_card_slabs tenant : Price by zone, direction and weight
+rate_card_id uuid! ->rate_cards! ; zone text! ; direction text! in:forward,reverse,rto ; base_weight_g integer! ; base_price_minor bigint! ; step_weight_g integer! ; step_price_minor bigint!
+uq(tenant_id,rate_card_id,zone,direction,base_weight_g) ; ck(base_weight_g>0 and step_weight_g>0)
+T rate_card_surcharges tenant : Remote area, handling and other extras
+rate_card_id uuid! ->rate_cards! ; code text! ; calculation text! in:fixed,percent,per_kg ; value integer! ; condition jsonb! ='{}'
+uq(tenant_id,rate_card_id,code)
+T rate_requests tenant : One comparison
+order_id uuid ->orders! ; origin_postal text! ; destination_postal text! ; destination_country char(2)! ='IN' ; actual_weight_g integer! ; volumetric_weight_g integer! ; payment_method text! in:prepaid,cod ; cod_amount_minor bigint! =0 ; declared_value_minor bigint! ; direction text! ='forward' in:forward,reverse ; requested_by text!
+ix(tenant_id,order_id) ; ck(actual_weight_g>0)
+T rate_quotes tenant : One price from one service
+rate_request_id uuid! ->rate_requests! ; courier_service_id uuid! ->courier_services! ; source text! in:provider_api,rate_card ; status text! in:quoted,not_serviceable,error ; chargeable_weight_g integer ; freight_minor bigint ; cod_fee_minor bigint ; surcharge_minor bigint ; tax_minor bigint ; total_minor bigint ; currency char(3) ; eta_days integer ; score numeric(6,3) ; score_detail jsonb ; provider_quote_ref text ; expires_at timestamptz ; error text
+uq(tenant_id,rate_request_id,courier_service_id,source) ; ck(status<>'quoted' or (total_minor is not null and currency is not null))
+T allocation_rules tenant : Courier choice rules
+name text! ; priority integer! ; conditions jsonb! ; strategy text! in:cheapest,fastest,best_performing,recommended,fixed ; courier_service_ids uuid[]! ='{}' ; max_price_minor bigint ; is_active boolean! =true
+uqx(tenant_id,priority) where is_active
+T allocation_decisions tenant log : Why a courier was chosen
+rate_request_id uuid! ->rate_requests! ; selected_quote_id uuid ->rate_quotes! ; rule_id uuid ->allocation_rules! ; is_manual_override boolean! =false ; override_reason text ; decided_by uuid ->users ; explanation jsonb!
+ix(tenant_id,rate_request_id) ; ck(not is_manual_override or override_reason is not null)
+T courier_performance_daily tenant : Delivery, RTO and delay facts per lane
+courier_service_id uuid! ->courier_services! ; stat_date date! ; destination_zone text! ; shipped integer! =0 ; delivered integer! =0 ; rto integer! =0 ; ndr integer! =0 ; delayed integer! =0 ; total_transit_hours bigint! =0
+uq(tenant_id,courier_service_id,stat_date,destination_zone)
+M Shipments
+T shipments tenant : One consignment with one courier service
+order_id uuid! ->orders! ; warehouse_id uuid! ->warehouses! ; courier_service_id uuid ->courier_services! ; rate_quote_id uuid ->rate_quotes! ; number text! ; direction text! ='forward' in:forward,reverse,exchange ; status text! ='draft' in:draft,booking,booking_unknown,booked,booking_failed,pickup_scheduled,picked_up,in_transit,out_for_delivery,ndr,delivered,rto_initiated,rto_in_transit,rto_delivered,cancel_requested,cancelled,lost,damaged ; payment_method text! in:prepaid,cod ; cod_amount_minor bigint! =0 ; declared_value_minor bigint! ; currency char(3)! ; provider_shipment_id text ; provider_confirmed_at timestamptz ; chargeable_weight_g integer ; promised_delivery_on date ; picked_up_at timestamptz ; delivered_at timestamptz ; eway_bill_number text ; customs jsonb
+uq(tenant_id,number) ; ix(tenant_id,status,created_at desc) ; ix(tenant_id,order_id) ; ck(payment_method<>'prepaid' or cod_amount_minor=0) ; ck(status in ('draft','booking','booking_unknown','booking_failed','cancelled') or (provider_confirmed_at is not null and courier_service_id is not null))
+T shipment_items tenant : Order lines inside a shipment
+shipment_id uuid! ->shipments! ; order_item_id uuid! ->order_items! ; package_id uuid ->packages! ; quantity integer!
+uqn(tenant_id,shipment_id,order_item_id,package_id) ; ck(quantity>0)
+T packages tenant : A physical box
+shipment_id uuid! ->shipments! ; sequence integer! ; weight_g integer! ; length_mm integer! ; width_mm integer! ; height_mm integer! ; barcode text ; packed_at timestamptz ; packed_by uuid ->users ; dispatched_at timestamptz
+uq(tenant_id,shipment_id,sequence) ; ck(weight_g>0 and length_mm>0 and width_mm>0 and height_mm>0)
+T booking_attempts tenant : Each call that tried to book
+shipment_id uuid! ->shipments! ; attempt integer! ; idempotency_key text! ; status text! in:sent,confirmed,rejected,unknown,resolved_not_booked ; provider_reference text ; provider_request_id uuid ->provider_requests! ; error_code text ; error_message text ; resolved_at timestamptz
+uq(tenant_id,shipment_id,attempt) ; uq(tenant_id,idempotency_key) ; uqx(tenant_id,shipment_id) where status in ('sent','confirmed','unknown')
+T awbs tenant : Tracking numbers, given by the provider only
+shipment_id uuid ->shipments! ; package_id uuid ->packages! ; integration_account_id uuid! ->integration_accounts! ; awb_number text! ; is_primary boolean! =true ; source text! in:booking_response,provider_pool ; status text! ='assigned' in:available,assigned,cancelled ; provider_request_id uuid! ->provider_requests!
+uq(tenant_id,integration_account_id,awb_number) ; ix(tenant_id,shipment_id) ; ix(awb_number)
+T documents tenant : Labels, invoices, manifests and proof files
+type text! in:label,invoice,manifest,pod,customs,other ; shipment_id uuid ->shipments! ; storage_key text! ; mime_type text! ; sha256 bytea! ; source text! in:provider,auxoraship ; format text
+ix(tenant_id,shipment_id,type)
+T pickups tenant : Pickup request to a courier
+warehouse_id uuid! ->warehouses! ; integration_account_id uuid! ->integration_accounts! ; pickup_date date! ; slot_start time ; slot_end time ; status text! ='requested' in:requested,confirmed,failed,completed,missed,cancelled ; provider_pickup_id text ; expected_packages integer!
+ix(tenant_id,pickup_date,status)
+T pickup_shipments tenant : Shipments in a pickup
+pickup_id uuid! ->pickups! ; shipment_id uuid! ->shipments!
+uq(tenant_id,pickup_id,shipment_id)
+T manifests tenant : Handover list given to the rider
+number text! ; warehouse_id uuid! ->warehouses! ; integration_account_id uuid! ->integration_accounts! ; document_id uuid ->documents! ; status text! ='open' in:open,closed,handed_over ; closed_at timestamptz ; handed_over_at timestamptz ; receiver_name text
+uq(tenant_id,number)
+T manifest_shipments tenant : Shipments on a manifest
+manifest_id uuid! ->manifests! ; shipment_id uuid! ->shipments! ; scanned_at timestamptz
+uq(tenant_id,manifest_id,shipment_id)
+T shipment_exceptions tenant : Problems that need a person
+shipment_id uuid! ->shipments! ; type text! in:booking_unknown,pickup_delayed,stuck_in_transit,lost,damaged,address,weight,other ; status text! ='open' in:open,assigned,resolved ; assigned_to uuid ->users ; detail text ; resolved_at timestamptz
+ix(tenant_id,status,type)
+T tracking_events tenant log : Normalised scans, append only
+shipment_id uuid! ->shipments! ; awb_id uuid ->awbs! ; source text! in:webhook,poll,manual ; provider_event_id text ; dedupe_hash bytea! ; provider_status text! ; canonical_status text! ; location text ; remarks text ; occurred_at timestamptz! ; inbound_event_id uuid ->inbound_events!
+uq(tenant_id,shipment_id,dedupe_hash) ; ix(tenant_id,shipment_id,occurred_at desc)
+M NDR, RTO and returns
+T ndr_cases tenant : A failed delivery that needs action
+shipment_id uuid! ->shipments! ; case_number text! ; reason text! in:customer_unavailable,refused,address_issue,phone_unreachable,cod_not_ready,reschedule,out_of_area,other ; provider_reason text ; attempt_count integer! =1 ; status text! ='open' in:open,awaiting_customer,action_sent,resolved,converted_to_rto ; respond_by timestamptz ; assigned_to uuid ->users ; resolved_at timestamptz
+uq(tenant_id,case_number) ; uqx(tenant_id,shipment_id) where status not in ('resolved','converted_to_rto') ; ix(tenant_id,status,respond_by)
+T ndr_actions tenant : Reattempt, address change or RTO request
+ndr_case_id uuid! ->ndr_cases! ; action text! in:reattempt,reschedule,update_address,update_phone,return_to_origin,contact_customer ; payload jsonb! ='{}' ; requested_by text! in:seller,customer,automation ; status text! ='queued' in:queued,sent,accepted,rejected,unsupported ; provider_response jsonb
+ix(tenant_id,ndr_case_id)
+T rto_records tenant : Return to origin journey
+shipment_id uuid! ->shipments! ; ndr_case_id uuid ->ndr_cases! ; reason text ; initiated_at timestamptz! ; delivered_at timestamptz ; rto_charge_minor bigint ; stock_result text in:restocked,damaged,missing
+uq(tenant_id,shipment_id)
+T returns tenant : Customer return or exchange
+order_id uuid! ->orders! ; reverse_shipment_id uuid ->shipments! ; exchange_order_id uuid ->orders! ; number text! ; type text! in:return,exchange ; status text! ='requested' in:requested,approved,rejected,pickup_booked,in_transit,received,inspected,closed ; refund_status text! ='none' in:none,pending,processed,failed ; requested_by text! in:customer,seller,channel
+uq(tenant_id,number) ; ix(tenant_id,status)
+T return_items tenant : Items being returned, with reason
+return_id uuid! ->returns! ; order_item_id uuid! ->order_items! ; quantity integer! ; reason_code text! ; reason_text text
+uq(tenant_id,return_id,order_item_id) ; ck(quantity>0)
+T return_inspections tenant : Quality check at the warehouse
+return_item_id uuid! ->return_items! ; result text! in:pass,fail,partial ; disposition text! in:restock,repair,scrap,send_back ; quantity integer! ; photos text[]! ='{}' ; notes text ; inspected_by uuid ->users
+ix(tenant_id,return_item_id) ; ck(quantity>0)
+M Finance
+T ledger_accounts tenant : Chart of accounts
+code text! ; name text! ; type text! in:asset,liability,income,expense,equity ; currency char(3)! ; integration_account_id uuid ->integration_accounts!
+uq(tenant_id,code,currency) ; uq(tenant_id,id,currency)
+T ledger_journals tenant log : A balanced money event, append only
+posting_key text! ; type text! in:freight_estimate,freight_billed,cod_expected,cod_received,wallet_topup,wallet_debit,refund,adjustment,reversal,tax ; currency char(3)! ; occurred_at timestamptz! ; source_type text! ; source_id uuid ; reverses_journal_id uuid ->ledger_journals! ; memo text ; created_by uuid ->users
+uq(tenant_id,posting_key) ; uq(tenant_id,id,currency) ; uqx(tenant_id,reverses_journal_id) where reverses_journal_id is not null ; ck((type='reversal')=(reverses_journal_id is not null))
+T ledger_entries tenant log : Debit and credit lines, append only
+journal_id uuid! ; account_id uuid! ; currency char(3)! ; amount_minor bigint!
+ix(tenant_id,journal_id) ; ix(tenant_id,account_id,created_at) ; ck(amount_minor<>0) ; fk(tenant_id,journal_id,currency) ledger_journals(tenant_id,id,currency) ; fk(tenant_id,account_id,currency) ledger_accounts(tenant_id,id,currency)
+T wallets tenant : Balance held with a provider
+integration_account_id uuid! ->integration_accounts! ; ledger_account_id uuid! ->ledger_accounts! ; provider_balance_minor bigint ; provider_balance_at timestamptz ; low_balance_minor bigint
+uq(tenant_id,integration_account_id)
+T wallet_transactions tenant log : Lines as the provider reports them
+wallet_id uuid! ->wallets! ; provider_transaction_id text! ; type text! in:recharge,debit,credit,reversal ; amount_minor bigint! ; balance_after_minor bigint ; awb_number text ; occurred_at timestamptz! ; journal_id uuid ->ledger_journals!
+uq(tenant_id,wallet_id,provider_transaction_id)
+T shipment_charges tenant : Quoted and billed cost of a shipment
+shipment_id uuid! ->shipments! ; stage text! in:quoted,booked,billed ; type text! in:freight,rto_freight,reverse_freight,cod_fee,fuel,remote_area,handling,weight_adjustment,tax,other ; amount_minor bigint! ; currency char(3)! ; courier_invoice_line_id uuid ->courier_invoice_lines! ; journal_id uuid ->ledger_journals!
+ix(tenant_id,shipment_id,stage)
+T courier_invoices tenant : Bill from a courier
+integration_account_id uuid! ->integration_accounts! ; invoice_number text! ; period_start date! ; period_end date! ; currency char(3)! ; subtotal_minor bigint! ; tax_minor bigint! ; total_minor bigint! ; due_on date ; status text! ='imported' in:imported,matching,matched,disputed,approved,paid ; document_id uuid ->documents!
+uq(tenant_id,integration_account_id,invoice_number) ; ck(period_end>=period_start)
+T courier_invoice_lines tenant : One billed charge
+courier_invoice_id uuid! ->courier_invoices! ; line_number integer! ; awb_number text! ; shipment_id uuid ->shipments! ; charge_type text! ; billed_weight_g integer ; zone text ; amount_minor bigint! ; tax_minor bigint! =0 ; match_status text! ='unmatched' in:unmatched,matched,mismatch,duplicate,disputed,accepted ; expected_minor bigint
+uq(tenant_id,courier_invoice_id,line_number) ; ix(tenant_id,awb_number) ; ix(tenant_id,match_status)
+T weight_discrepancies tenant : Declared weight against billed weight
+shipment_id uuid! ->shipments! ; courier_invoice_line_id uuid ->courier_invoice_lines! ; declared_weight_g integer! ; charged_weight_g integer! ; difference_minor bigint! ; status text! ='open' in:open,accepted,disputed,won,lost ; dispute_by timestamptz ; evidence_keys text[]! ='{}'
+ix(tenant_id,status,dispute_by)
+T billing_disputes tenant : A dispute raised with a courier
+courier_invoice_id uuid ->courier_invoices! ; weight_discrepancy_id uuid ->weight_discrepancies! ; cod_remittance_id uuid ->cod_remittances! ; number text! ; claimed_minor bigint! ; settled_minor bigint ; status text! ='open' in:open,submitted,accepted,partly_accepted,rejected,closed ; provider_ticket text
+uq(tenant_id,number) ; ck(num_nonnulls(courier_invoice_id,weight_discrepancy_id,cod_remittance_id)=1)
+T cod_remittances tenant : COD money paid by a courier
+integration_account_id uuid! ->integration_accounts! ; provider_reference text! ; bank_utr text ; remitted_on date! ; gross_minor bigint! ; deductions_minor bigint! =0 ; net_minor bigint! ; currency char(3)! ; status text! ='imported' in:imported,matched,partly_matched,disputed,closed ; journal_id uuid ->ledger_journals!
+uq(tenant_id,integration_account_id,provider_reference) ; ck(net_minor=gross_minor-deductions_minor)
+T cod_remittance_lines tenant : COD paid for each AWB
+cod_remittance_id uuid! ->cod_remittances! ; awb_number text! ; shipment_id uuid ->shipments! ; expected_minor bigint ; remitted_minor bigint! ; match_status text! ='unmatched' in:unmatched,matched,short,excess,duplicate
+uq(tenant_id,cod_remittance_id,awb_number) ; ix(tenant_id,shipment_id)
+T invoices tenant : GST invoice to a buyer or from Auxoraship
+number text! ; financial_year text! ; type text! in:tax_invoice,credit_note,platform_invoice ; order_id uuid ->orders! ; issued_on date! ; place_of_supply text ; currency char(3)! ; taxable_minor bigint! ; cgst_minor bigint! =0 ; sgst_minor bigint! =0 ; igst_minor bigint! =0 ; total_minor bigint! ; status text! ='draft' in:draft,issued,cancelled ; document_id uuid ->documents!
+uq(tenant_id,type,financial_year,number) ; ck(total_minor=taxable_minor+cgst_minor+sgst_minor+igst_minor) ; ck(igst_minor=0 or (cgst_minor=0 and sgst_minor=0))
+T invoice_lines tenant : Lines of a GST invoice
+invoice_id uuid! ->invoices! ; line_number integer! ; description text! ; hsn_sac text ; quantity integer! ; taxable_minor bigint! ; gst_bp integer! ; tax_minor bigint!
+uq(tenant_id,invoice_id,line_number)
+T refunds tenant : Money owed back to a buyer
+order_id uuid! ->orders! ; return_id uuid ->returns! ; amount_minor bigint! ; currency char(3)! ; method text! ; status text! ='pending' in:pending,processed,failed ; external_reference text ; journal_id uuid ->ledger_journals!
+ix(tenant_id,order_id) ; ck(amount_minor>0)
+T reconciliation_runs tenant : A COD, freight, wallet or order check
+type text! in:cod,freight,wallet,orders,tracking ; integration_account_id uuid ->integration_accounts! ; period_start date! ; period_end date! ; status text! in:running,completed,failed ; matched_count integer! =0 ; mismatch_count integer! =0 ; difference_minor bigint! =0
+ix(tenant_id,type,created_at desc)
+T reconciliation_items tenant : Each mismatch found
+reconciliation_run_id uuid! ->reconciliation_runs! ; subject_type text! ; subject_id uuid ; expected_minor bigint ; actual_minor bigint ; status text! ='open' in:open,explained,adjusted,disputed ; note text
+ix(tenant_id,reconciliation_run_id,status)
+M Webhooks and events
+T inbound_endpoints tenant : Unique incoming URL for each account
+integration_account_id uuid! ->integration_accounts! ; public_token text! ; verification text! in:hmac_sha256,shared_header,jwt,ip_allowlist,basic ; is_active boolean! =true
+uq(public_token)
+T inbound_events tenant : Raw webhook, saved before processing
+inbound_endpoint_id uuid! ->inbound_endpoints! ; provider_event_id text ; dedupe_key text! ; topic text! ; headers_redacted jsonb! ; body bytea! ; signature_valid boolean! ; status text! ='received' in:received,processing,processed,ignored,failed,dead ; attempts integer! =0 ; next_attempt_at timestamptz ; last_error text ; processed_at timestamptz ; replay_of_id uuid ->inbound_events!
+uqx(tenant_id,inbound_endpoint_id,dedupe_key) where replay_of_id is null ; ix(status,next_attempt_at)
+T outbox_events tenant : Domain events saved with the change that made them
+event_type text! ; event_version integer! =1 ; aggregate_type text! ; aggregate_id uuid! ; sequence bigint! ; payload jsonb! ; occurred_at timestamptz! ; published_at timestamptz
+uq(tenant_id,aggregate_type,aggregate_id,sequence) ; ixx(created_at,id) where published_at is null
+T webhook_subscriptions tenant : A customer URL and its topics
+api_client_id uuid ->api_clients! ; url text! ; topics text[]! ; status text! ='active' in:active,paused,disabled ; secret_ciphertext bytea! ; previous_secret_ciphertext bytea ; previous_secret_expires_at timestamptz ; consecutive_failures integer! =0
+ix(tenant_id,status) ; ck(url like 'https://%')
+T webhook_deliveries tenant : One event for one subscription
+webhook_subscription_id uuid! ->webhook_subscriptions! ; outbox_event_id uuid! ->outbox_events! ; status text! ='pending' in:pending,delivering,delivered,retrying,dead ; attempts integer! =0 ; next_attempt_at timestamptz ; delivered_at timestamptz ; replay_of_id uuid ->webhook_deliveries!
+uqx(tenant_id,webhook_subscription_id,outbox_event_id) where replay_of_id is null ; ix(status,next_attempt_at)
+T webhook_attempts tenant log : Each HTTP try, with its answer
+webhook_delivery_id uuid! ->webhook_deliveries! ; attempt integer! ; response_status integer ; response_excerpt text ; duration_ms integer ; error text
+uq(tenant_id,webhook_delivery_id,attempt)
+M Automation, messages and AI
+T automation_rules tenant : A rule and its current version
+name text! ; trigger_event text! ; priority integer! =100 ; status text! ='draft' in:draft,active,paused ; current_version integer! =1
+ix(tenant_id,trigger_event,status,priority)
+T automation_rule_versions tenant : Immutable copy of the rule graph
+automation_rule_id uuid! ->automation_rules! ; version integer! ; definition jsonb! ; created_by uuid ->users
+uq(tenant_id,automation_rule_id,version)
+T automation_runs tenant : One execution
+automation_rule_version_id uuid! ->automation_rule_versions! ; trigger_event_id uuid ->outbox_events! ; status text! in:running,waiting,succeeded,skipped,failed ; resume_at timestamptz ; error text ; finished_at timestamptz
+uqn(tenant_id,automation_rule_version_id,trigger_event_id) ; ix(status,resume_at)
+T automation_run_steps tenant : Each condition, delay or action
+automation_run_id uuid! ->automation_runs! ; step_key text! ; type text! in:condition,delay,action ; status text! in:succeeded,failed,skipped,retrying ; attempts integer! =1 ; input jsonb ; output jsonb ; error text
+uq(tenant_id,automation_run_id,step_key)
+T notification_templates tenant : Message templates by channel and language
+code text! ; channel text! in:email,sms,whatsapp,in_app ; language text! ='en' ; subject text ; body text! ; provider_template_id text ; status text! ='draft' in:draft,approved,rejected
+uq(tenant_id,code,channel,language)
+T notifications tenant : Messages sent to buyers and users
+template_id uuid ->notification_templates! ; customer_id uuid ->customers! ; user_id uuid ->users ; shipment_id uuid ->shipments! ; channel text! in:email,sms,whatsapp,in_app ; purpose text! in:transactional,service,marketing ; status text! ='queued' in:queued,sent,delivered,read,failed,suppressed ; provider_message_id text ; error text
+ix(tenant_id,status,created_at) ; ix(tenant_id,shipment_id)
+T ai_predictions tenant log : Score, model version and reasons
+type text! in:courier_recommendation,rto_risk,delay,cod_fraud,address_anomaly,cost_anomaly ; subject_type text! ; subject_id uuid! ; model_version text! ; score numeric(5,4) ; label text ; reasons jsonb! ; feature_snapshot jsonb
+ix(tenant_id,type,subject_id,created_at desc) ; ck(score is null or score between 0 and 1)
+T ai_actions tenant : Suggested action and who allowed it
+ai_prediction_id uuid! ->ai_predictions! ; action text! ; status text! ='suggested' in:suggested,approved,rejected,executed ; authorised_by_user uuid ->users ; authorised_by_rule uuid ->automation_rules! ; decided_at timestamptz
+ck(status not in ('approved','executed') or num_nonnulls(authorised_by_user,authorised_by_rule)>=1)
+T report_exports tenant : CSV and report files
+type text! ; filters jsonb! ; status text! ='queued' in:queued,running,ready,failed,expired ; file_key text ; expires_at timestamptz ; requested_by uuid ->users
+ix(tenant_id,created_at desc)
+T data_requests tenant : Privacy access and erasure requests
+customer_id uuid ->customers! ; type text! in:access,correction,erasure ; status text! ='open' in:open,verified,completed,rejected ; due_on date! ; completed_at timestamptz ; note text
+ix(tenant_id,status,due_on)

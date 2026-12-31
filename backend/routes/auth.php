@@ -1,0 +1,22 @@
+<?php
+
+use App\Modules\Platform\Http\AuthController;
+use App\Modules\Platform\Http\MeController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('csrf', fn () => response()->json(['ok' => true]));
+Route::get('config', [AuthController::class, 'config']);
+Route::middleware('throttle:10,1')->group(function () {
+    Route::post('register', [AuthController::class, 'register']);
+    Route::post('login', [AuthController::class, 'login']);
+    Route::post('login/mfa', [AuthController::class, 'mfa']);
+    Route::post('forgot-password', [AuthController::class, 'forgot']);
+    Route::post('reset-password', [AuthController::class, 'reset']);
+    Route::post('invites/accept', [AuthController::class, 'acceptInvite']);
+});
+Route::get('invites/{token}', [AuthController::class, 'invite'])->middleware('throttle:30,1');
+Route::post('logout', [AuthController::class, 'logout']);
+Route::get('companies', [AuthController::class, 'companies']);
+Route::post('companies/switch', [AuthController::class, 'switch']);
+Route::get('platform/tenants', [MeController::class, 'platformTenants']);
+Route::post('platform/tenants/{id}/status', [MeController::class, 'platformStatus']);
