@@ -8,6 +8,8 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\User;
+use App\Support\Problem;
+use Illuminate\Support\Facades\Auth;
 
 final class Access
 {
@@ -54,6 +56,20 @@ final class Access
             'scopes' => $scopes, 'warehouses' => $m->warehouse_scope ?: null, 'roles' => $codes, 'membership_id' => $m->id,
             'must_enable_mfa' => $user->mfa_required && ! $user->userMfaMethods->contains(fn ($x) => $x->type === 'totp' && $x->confirmed_at),
         ];
+    }
+
+    /** The person who runs Auxoraship. What they save reaches every company, so for that a password alone is not enough. */
+    public static function staff(bool $write = false): User
+    {
+        $u = Auth::user() ?? throw new Problem(401, 'unauthenticated', 'Sign in first.');
+        if (! $u->is_platform_admin) {
+            throw new Problem(403, 'missing_permission', 'Only Auxoraship staff can see this.');
+        }
+        if ($write && ! $u->userMfaMethods()->where('type', 'totp')->whereNotNull('confirmed_at')->exists()) {
+            throw new Problem(403, 'mfa_required', 'Turn on two-step sign-in to continue.');
+        }
+
+        return $u;
     }
 
     public static function seedRoles(): void

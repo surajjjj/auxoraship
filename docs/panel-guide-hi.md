@@ -33,6 +33,13 @@ Login खत्म हो जाए तो account खोलकर **Connect aga
 4. **NDR:** delivery नहीं हुई तो **Answer by** समय से पहले जवाब दें: Deliver again, Correct the address, या Send it back।
 5. **RTO:** parcel वापस आए तो **Check in** करें, तभी stock सही रहेगा।
 
+## COD order पहले पक्का करना
+
+1. **Settings, Shipping, Ask the buyer to confirm cash orders:** हर COD order के लिए या सिर्फ ज़्यादा RTO risk वाले के लिए चालू करें। यह शुरू में बंद रहता है।
+2. खरीदार को email, SMS या WhatsApp पर link जाता है। वह **Yes, send it** या **No, cancel the order** दबाता है। जवाब आने तक order **On hold** रहता है।
+3. Message न जा पाए तो order खोलकर **Copy the link** से खुद भेजें, या phone करके **Buyer said yes on the phone** दबाएँ।
+4. समय पर जवाब न आए तो order रुका रहता है और team को खबर मिलती है। चाहें तो इसे अपने आप cancel होने पर set करें।
+
 ## Status का मतलब
 
 | दिखता है | मतलब | क्या करें |
@@ -74,6 +81,10 @@ DHL और Aramex में booking को panel से cancel नहीं क�
 
 - **ClearTax** जोड़ने पर business खरीदार और विदेश के invoice पर IRN और QR code आता है। Business खरीदार का GSTIN order में भरें।
 - **SFTP folder** जोड़ने पर order, product या stock की file हर 5 मिनट में अपने आप पढ़ी जाती है।
+
+## Server की सेहत
+
+**Platform, Server health** में दिखता है कि background worker, disk और backup ठीक हैं या नहीं। वहीं अपना email या chat webhook लिखें, गड़बड़ होने पर खबर मिलेगी। Server पूरा बंद हो जाए तो वह खुद खबर नहीं दे सकता, इसलिए किसी बाहर की uptime service का ping address भी डालें।
 
 ## सुरक्षा
 

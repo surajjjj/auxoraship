@@ -7,9 +7,9 @@
 | Connector | State | What you need |
 |---|---|---|
 | Delhivery | built | API token and the pickup name from Delhivery |
-| Shadowfax | built | API token |
-| Amazon Shipping | built | SP-API app and refresh token |
-| Ekart | built | client ID, API user and password from Ekart Elite |
+| Shadowfax | built, one box for each shipment | API token |
+| Amazon Shipping | built; Amazon books [one box at a time](https://developer-docs.shipping.amazon.com/apis/docs/frequently-asked-questions) and documents no pickup from a buyer | SP-API app and refresh token |
+| Ekart | built, one box for each shipment | client ID, API user and password from Ekart Elite |
 | DTDC, XpressBees | waiting | their API document, which only customers get. |
 | Blue Dart | waiting | the public document lacks the answers, the login and COD. |
 | India Post | waiting | a contract, a registered IP address and the current document from the post office |
@@ -82,6 +82,7 @@ The code is in `OneClick.php` (the sign-in) and `PlatformApps.php` (our apps, en
 For any store or courier with a JSON API. You describe the calls; nothing you write runs as code.
 
 - `operations`: each step has `method`, `path`, `query`, `body`, `success`, `response`, `list`, `status_map`. `{{to.postal_code}}` is replaced by the value; `{{cod_minor|rupees}}` changes it first.
+- **GraphQL:** give the step `graphql` (the query text) and `variables` (filled like a body) in place of `method` and `body`: `{"path": "/graphql", "graphql": "mutation Book($pin: String!) { book(pin: $pin) { awb } }", "variables": {"pin": "{{to.postal_code}}"}, "response": {"awb": "data.book.awb"}}`. Any `errors` in the answer means the call failed. When a booking answers with both `data` and `errors`, the shipment waits for a person to check it.
 - Courier steps: `check rates book book_return label cancel track ndr_…`. Store steps: `check orders order fulfil`.
 - `mapping` says where each order field is: `"total_minor": {"path": "total", "transform": ["minor"]}`.
 - `book` must name where the AWB is. Without an AWB in the answer the booking has failed.

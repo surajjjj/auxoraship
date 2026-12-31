@@ -4,6 +4,8 @@ Commands are for `deploy/`. Write `docker compose --env-file .env --env-file .en
 
 ## Is it healthy?
 
+- **Platform, Server health** shows the worker, waiting work, failed jobs, disk space and the last backup. The server checks them every five minutes. Write there who gets an email or a chat message when something is wrong. Email needs the `MAIL_` lines in `.env`.
+- **A server that is down cannot warn you.** On the same page, paste the ping address of an outside uptime service. It is called every five minutes while all is well, and that service warns you when the calls stop.
 - `GET /up` answers 200 when Laravel works. Let a monitor (for example Uptime Kuma) call it each minute.
 - `dc ps` shows every service. `dc logs -f worker` shows the background work.
 - In the panel: Overview shows broken connections, unclear bookings and late answers. Settings, API and connections shows each call to a courier and its answer.
@@ -18,10 +20,10 @@ Commands are for `deploy/`. Write `docker compose --env-file .env --env-file .en
 
 ## Backup
 
-Every night `backup` writes `db-….dump` and `files-….tar.gz` to `deploy/backups/` and checks that the dump can be read. **Copy that folder to another place each day**, for example `rclone copy backups remote:auxoraship`. A backup on the same server does not help when the server is lost.
+Every night `backup` writes `db-….dump.enc` and `files-….tar.gz.enc` to `deploy/backups/`, encrypted with `BACKUP_KEY` from `.env.db`, and checks that the dump can be read. **Copy that folder to another place each day**, for example `rclone copy backups remote:auxoraship`. A backup on the same server does not help when the server is lost.
 
 - Now: `dc exec backup bash /backup.sh once`
-- Put back: `./restore.sh db-2027-01-05-0215.dump files-2027-01-05-0215.tar.gz`. The site is off for that time. The old database is kept under a new name.
+- Put back: `./restore.sh db-2027-01-05-0215.dump.enc files-2027-01-05-0215.tar.gz.enc`. The site is off for that time. The old database is kept under a new name.
 - New server after a loss: install, copy `.env` and `.env.db` back, `./deploy.sh`, copy the backups in, `./restore.sh …`.
 - You can lose at most one day this way. For less, use managed PostgreSQL with point-in-time recovery.
 - Try a restore on a second machine every three months.

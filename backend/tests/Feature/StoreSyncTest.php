@@ -179,4 +179,38 @@ class StoreSyncTest extends TestCase
         }
         $this->post_("shipments/{$s['id']}/book")->assertStatus(202)->assertJsonPath('awb_numbers.0', 'CUST12345');
     }
+
+    public function test_a_graphql_courier_never_counts_an_error_as_booked(): void
+    {
+        $this->company();
+        $this->warehouse();
+        $this->sku();
+        $k = $this->post_('custom-connectors', ['name' => 'Graph courier', 'kind' => 'courier'])->json();
+        $q = 'mutation Book($ref: String!, $pin: String!) { book(ref: $ref, pin: $pin) { awb } }';
+        $def = ['base_url' => 'https://graph.example.com', 'auth_type' => 'bearer', 'operations' => ['check' => ['path' => '/graphql', 'graphql' => '{ me { id } }'],
+            'book' => ['path' => '/graphql', 'graphql' => str_replace('$ref,', '{{reference}},', $q), 'variables' => ['ref' => '{{reference}}', 'pin' => '{{to.postal_code}}'], 'response' => ['awb' => 'data.book.awb']]]];
+        $this->post_("custom-connectors/{$k['id']}/versions", $def)->assertStatus(422)->assertJsonPath('errors.0.field', 'operations.book.graphql');
+        $def['operations']['book']['graphql'] = $q;
+        $this->post_("custom-connectors/{$k['id']}/versions", $def)->assertCreated();
+        $answers = Http::sequence()->push(['data' => ['me' => ['id' => 1]]])->push(['errors' => [['message' => 'Pin is not served']]])->push(['data' => ['book' => ['awb' => 'GQL12345']], 'errors' => [['message' => 'Half done']]])->push(['data' => ['book' => ['awb' => 'GQL12345']]]);
+        $sent = [];
+        Http::fake(function ($r) use ($answers, &$sent) {
+            $sent[] = $r;
+
+            return $answers($r);
+        });
+        $a = $this->post_('integrations', ['custom_connector_id' => $k['id'], 'label' => 'Graph', 'environment' => 'live', 'credentials' => ['token' => 'tok-12345']])->assertCreated()->json();
+        $this->assertSame('active', $a['status'], (string) $a['last_error']);
+        $svc = $this->post_('courier-services', ['integration_account_id' => $a['id'], 'provider_service_code' => 'STD', 'name' => 'Standard', 'mode' => 'surface', 'supports_cod' => true, 'volumetric_divisor' => 5000])->assertCreated()->json();
+        $card = $this->post_('rate-cards', ['name' => '2026', 'courier_service_id' => $svc['id'], 'valid_from' => now()->subDay()->toDateString(), 'gst_bp' => 1800, 'slabs' => array_map(fn ($z) => ['zone' => $z, 'direction' => 'forward', 'base_weight_g' => 500, 'base_price_minor' => 4000, 'step_weight_g' => 500, 'step_price_minor' => 3000], ['A', 'B', 'C', 'D', 'E'])])->assertCreated()->json();
+        $this->post_("rate-cards/{$card['id']}/activate")->assertOk();
+        $s = $this->post_('shipments', ['order_id' => $this->order()['id'], 'courier_service_id' => $svc['id']])->assertStatus(202)->json();
+        $this->assertSame('booking_failed', $s['status']);
+        $this->assertSame('POST', $sent[1]->method());
+        $body = json_decode($sent[1]->body(), true);
+        $this->assertSame([$q, '400050'], [$body['query'], $body['variables']['pin']]);
+        $this->post_("shipments/{$s['id']}/book")->assertStatus(202)->assertJsonPath('status', 'booking_unknown');
+        $this->post_("shipments/{$s['id']}/resolve", ['action' => 'not_booked', 'note' => 'Checked by phone'])->assertOk();
+        $this->post_("shipments/{$s['id']}/book")->assertStatus(202)->assertJsonPath('awb_numbers.0', 'GQL12345');
+    }
 }

@@ -7,6 +7,7 @@ use App\Modules\Connectors\Catalogue;
 use App\Modules\Connectors\PlatformApps;
 use App\Modules\Connectors\Vault;
 use App\Modules\Platform\Housekeeping;
+use App\Modules\Platform\Monitor;
 use App\Modules\Platform\TenantSetup;
 use App\Modules\Tracking\Tracker;
 use App\Support\Tenancy;
@@ -30,6 +31,8 @@ Artisan::command('auxoraship:tick', fn () => $each(Housekeeping::tick(...))())->
 Artisan::command('auxoraship:track', fn () => $each(fn () => Tracker::poll())())->purpose('Ask couriers for the newest scans');
 Artisan::command('auxoraship:watch', fn () => $each(Housekeeping::watch(...))())->purpose('Find late parcels and missed pickups');
 Artisan::command('auxoraship:nightly', fn () => $each(Housekeeping::nightly(...))())->purpose('Courier statistics and money checks');
+
+Artisan::command('auxoraship:monitor', fn () => Monitor::watch())->purpose('Check the server itself and tell the administrator about problems');
 
 Artisan::command('auxoraship:clean', function () use ($each) {
     $each(function () {
@@ -71,7 +74,7 @@ Artisan::command('auxoraship:rewrap', function () {
     Tenancy::each(function () use (&$n) {
         $n += Vault::rewrap();
     });
-    $n += PlatformApps::rewrap();
+    $n += PlatformApps::rewrap() + Monitor::rewrap();
     $this->info("$n secrets now use the newest key.");
 })->purpose('After adding a new CREDENTIAL_KEYS entry: move all stored secrets to it');
 
@@ -82,13 +85,15 @@ Artisan::command('auxoraship:company {name} {email} {--person=Owner} {--staff}',
 
         return 1;
     }
-    $password = Str::password(20, symbols: false);
-    $u = User::create(['email' => $email, 'full_name' => $this->option('person'), 'password_hash' => Hash::make($password)]);
+    $u = User::create(['email' => $email, 'full_name' => $this->option('person'), 'password_hash' => Hash::make(Str::random(40))]);
     $setup->create($this->argument('name'), $u);
     if ($this->option('staff')) {
         $this->call('auxoraship:platform-admin', ['email' => $email]);
     }
-    $this->info("The company is ready. Sign in as $email with this password and change it under your profile: $password");
+    $token = Str::random(48);
+    DB::table('password_reset_tokens')->upsert(['email' => $email, 'token' => hash('sha256', $token), 'created_at' => now()], 'email');
+    $this->info('The company is ready. Choose the password of '.$email.' here within one hour:');
+    $this->line(rtrim(config('auxoraship.panel_url'), '/')."/reset?token=$token&email=".urlencode($email));
 })->purpose('Make a company and its owner while sign-up is closed');
 
 Artisan::command('auxoraship:platform-admin {email} {--remove}', function () {
@@ -103,6 +108,7 @@ Artisan::command('auxoraship:platform-admin {email} {--remove}', function () {
 })->purpose('Give or take away access to the Auxoraship staff page');
 
 Schedule::command('auxoraship:tick')->everyMinute()->withoutOverlapping(10)->onOneServer();
+Schedule::command('auxoraship:monitor')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer()->runInBackground();
 Schedule::command('auxoraship:track')->everyFiveMinutes()->withoutOverlapping(30)->onOneServer()->runInBackground();
 Schedule::command('auxoraship:watch')->hourly()->withoutOverlapping()->onOneServer()->runInBackground();
 Schedule::command('auxoraship:nightly')->dailyAt('01:30')->timezone('Asia/Kolkata')->onOneServer();

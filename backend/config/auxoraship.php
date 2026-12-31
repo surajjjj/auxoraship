@@ -15,6 +15,9 @@ return [
     // Only for local development and tests. Never true on a public server.
     'allow_private_urls' => env('ALLOW_PRIVATE_URLS', false),
 
+    // The nightly backup writes its time here. Empty when backups are made elsewhere.
+    'state_path' => env('STATE_PATH'),
+
     'shopify_version' => env('SHOPIFY_API_VERSION', '2026-10'),
     'sms_enabled' => false,
     'whatsapp_enabled' => false,

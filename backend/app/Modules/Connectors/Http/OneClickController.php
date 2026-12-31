@@ -5,9 +5,9 @@ namespace App\Modules\Connectors\Http;
 use App\Modules\Connectors\Accounts;
 use App\Modules\Connectors\OneClick;
 use App\Modules\Connectors\PlatformApps;
+use App\Modules\Platform\Access;
 use App\Support\Problem;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 final class OneClickController
@@ -36,31 +36,17 @@ final class OneClickController
 
     public function apps()
     {
-        self::admin();
+        Access::staff();
 
         return response()->json(['return_url' => OneClick::returnUrl(), 'woocommerce_ready' => OneClick::info('woocommerce')['ready'], 'data' => PlatformApps::present()]);
     }
 
     public function saveApp(Request $r, string $code)
     {
-        $u = self::admin(true);
+        $u = Access::staff(true);
         PlatformApps::save($code, $r->validate(['credentials' => 'required|array'])['credentials'], $u->id);
         Log::notice('platform app saved', ['app' => $code, 'user' => $u->id]);
 
         return $this->apps();
-    }
-
-    private static function admin(bool $write = false)
-    {
-        $u = Auth::user() ?? throw new Problem(401, 'unauthenticated', 'Sign in first.');
-        if (! $u->is_platform_admin) {
-            throw new Problem(403, 'missing_permission', 'Only Auxoraship staff can see this.');
-        }
-        // These apps open the stores of every company, so a password alone is not enough.
-        if ($write && ! $u->userMfaMethods()->where('type', 'totp')->whereNotNull('confirmed_at')->exists()) {
-            throw new Problem(403, 'mfa_required', 'Turn on two-step sign-in to continue.');
-        }
-
-        return $u;
     }
 }

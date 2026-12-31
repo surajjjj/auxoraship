@@ -4,7 +4,8 @@ x-backend: &backend
   image: auxoraship-backend:${VERSION:-latest}
   restart: unless-stopped
   env_file: .env
-  volumes: [files:/srv/storage/app]
+  environment: &env { STATE_PATH: /state }
+  volumes: [files:/srv/storage/app, state:/state:ro]
   depends_on:
     db: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -19,6 +20,7 @@ services:
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
+      FRONT_PROXY: ${FRONT_PROXY:-127.0.0.1/32}
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
     depends_on: [app, web]
     logging: *logs
@@ -50,6 +52,7 @@ services:
     restart: "no"
     profiles: [tools]
     environment:
+      <<: *env
       DB_OWNER_USERNAME: auxoraship_owner
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
     command: ["sh", "-c", "php artisan migrate --database=owner --force && php artisan auxoraship:setup"]
@@ -81,8 +84,8 @@ services:
   backup:
     image: postgres:16
     restart: unless-stopped
-    environment: { PGHOST: db, PGUSER: postgres, PGPASSWORD: "${DB_ADMIN_PASSWORD}", PGDATABASE: auxoraship, BACKUP_DAYS: "${BACKUP_DAYS:-14}", TZ: Asia/Kolkata }
-    volumes: [./backups:/backups, files:/files:ro, ./backup.sh:/backup.sh:ro]
+    environment: { PGHOST: db, PGUSER: postgres, PGPASSWORD: "${DB_ADMIN_PASSWORD}", PGDATABASE: auxoraship, BACKUP_KEY: "${BACKUP_KEY}", BACKUP_DAYS: "${BACKUP_DAYS:-14}", TZ: Asia/Kolkata }
+    volumes: [./backups:/backups, files:/files:ro, state:/state, ./backup.sh:/backup.sh:ro]
     command: ["bash", "/backup.sh", "loop"]
     depends_on:
       db: { condition: service_healthy }
@@ -92,4 +95,5 @@ volumes:
   db:
   redis:
   files:
+  state:
   caddy:

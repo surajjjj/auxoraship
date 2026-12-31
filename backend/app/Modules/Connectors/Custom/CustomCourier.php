@@ -81,6 +81,10 @@ final class CustomCourier extends CourierAdapter
         if (! $r->ok()) {
             return $r->failure();
         }
+        if (($e = $api->graphqlErrors($step, $r)) !== null) {
+            // Without "data" the call was never carried out. With it, a part may have been, so a person has to look.
+            return is_array($r->json()) && ! array_key_exists('data', $r->json()) ? Result::refused('provider_refused', $e, $r->requestId) : Result::unknown($e, $r->requestId);
+        }
         $m = Mapper::read($r->json() ?? [], $api->definition['operations'][$step]['response'] ?? []);
         if ($api->succeeded($step, $r) && is_scalar($m['awb'] ?? null) && preg_match('/^[A-Za-z0-9\-\/]{5,40}$/', (string) $m['awb'])) {
             return Result::ok(['awbs' => [(string) $m['awb']], 'provider_ref' => isset($m['provider_ref']) ? (string) $m['provider_ref'] : null], $r->requestId);

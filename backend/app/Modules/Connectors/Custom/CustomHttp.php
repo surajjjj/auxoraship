@@ -58,7 +58,9 @@ final class CustomHttp
                 break;
         }
         $method = strtoupper($op['method'] ?? 'GET');
-        if ($method !== 'GET' && array_key_exists('body', $op)) {
+        if (isset($op['graphql'])) {
+            $o['json'] = ['query' => $op['graphql'], 'variables' => (object) Mapper::fill($op['variables'] ?? [], $data)];
+        } elseif ($method !== 'GET' && array_key_exists('body', $op)) {
             $o[($op['format'] ?? 'json') === 'form' ? 'form' : 'json'] = Mapper::fill($op['body'], $data);
         }
 
@@ -80,11 +82,19 @@ final class CustomHttp
         return $r->json('access_token');
     }
 
+    public function graphqlErrors(string $operation, ProviderResponse $r): ?string
+    {
+        $e = isset($this->definition['operations'][$operation]['graphql']) ? $r->json('errors') : null;
+
+        return $e ? mb_substr(implode(' ', array_filter(array_map(fn ($x) => is_array($x) ? ($x['message'] ?? null) : null, (array) $e), 'is_string')) ?: 'The GraphQL call failed.', 0, 500) : null;
+    }
+
     /** Checks the "success" rule of an operation: a path that must have a value, or one exact value. */
     public function succeeded(string $operation, ProviderResponse $r): bool
     {
         $rule = $this->definition['operations'][$operation]['success'] ?? null;
-        if (! $r->ok()) {
+        // GraphQL answers with status 200 also when it failed.
+        if (! $r->ok() || $this->graphqlErrors($operation, $r) !== null) {
             return false;
         }
         if (! $rule) {

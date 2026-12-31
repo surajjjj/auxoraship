@@ -1,3 +1,10 @@
+{
+	# Behind another web server on the same machine, only that one may say who the visitor is.
+	servers {
+		trusted_proxies static {$FRONT_PROXY:127.0.0.1/32}
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	request_body {

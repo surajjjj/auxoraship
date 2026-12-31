@@ -38,12 +38,27 @@ final class Definition
             $x = array_intersect_key($o, array_flip(['headers', 'query', 'body', 'format', 'success', 'response', 'list', 'paged', 'event', 'status_map']));
             // The public API names: request_mapping fills the request, response_mapping reads the answer.
             if (isset($o['request_mapping'])) {
-                $x[$method === 'GET' ? 'query' : 'body'] ??= $o['request_mapping'];
+                $x[isset($o['graphql']) ? 'variables' : ($method === 'GET' ? 'query' : 'body')] ??= $o['request_mapping'];
             }
             if (isset($o['response_mapping'])) {
                 $x['response'] ??= $o['response_mapping'];
             }
-            foreach (['headers', 'query', 'response', 'event', 'status_map', 'success'] as $f) {
+            if (isset($o['graphql'])) {
+                $q = trim(is_string($o['graphql']) ? $o['graphql'] : '');
+                if (! preg_match('/^(#.*\n\s*)*(query|mutation|fragment|\{)/', $q)) {
+                    throw Problem::invalid("$at.graphql", 'Start with query or mutation.');
+                }
+                if (preg_match('/\{\{\s*[\w.|]+\s*\}\}/', $q)) {
+                    throw Problem::invalid("$at.graphql", 'Do not put {{values}} into the query text. Use a GraphQL variable and fill it under "variables".');
+                }
+                if (isset($x['body']) || (isset($o['method']) && $method !== 'POST')) {
+                    throw Problem::invalid("$at.graphql", 'A GraphQL call is a POST without its own body.');
+                }
+                $method = 'POST';
+                $x['graphql'] = $q;
+                $x['variables'] ??= $o['variables'] ?? [];
+            }
+            foreach (['headers', 'query', 'response', 'event', 'status_map', 'success', 'variables'] as $f) {
                 if (isset($x[$f]) && ! is_array($x[$f])) {
                     throw Problem::invalid("$at.$f", "\"$f\" must be a JSON object.");
                 }

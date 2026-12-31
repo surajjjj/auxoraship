@@ -8,13 +8,25 @@ git clone <your repository> auxoraship && cd auxoraship/deploy
 ./deploy.sh                     # builds, prepares the database, starts everything
 ```
 
-Open `https://ship.example.com`. The certificate is made by itself. Then:
+`https://ship.example.com` shows the landing page with **Sign in**. The certificate is made by itself. Then:
 
-1. Create your company account.
-2. Give yourself the staff page: `./ax.sh auxoraship:platform-admin you@example.com`. Sign in again and turn on two-step sign-in.
-3. If nobody else should sign up, set `SIGNUP_ENABLED=false` in `.env` and run `./deploy.sh` again. Invitations still work.
+1. Make your company and your login: `./ax.sh auxoraship:company "Your company" you@example.com --staff`. It prints a link that works for one hour. Choose your password there, sign in, and turn on two-step sign-in.
+2. Sign-up is closed, so nobody else can make a company here. Your team joins by invitation. To let anyone sign up, set `SIGNUP_ENABLED=true` in `.env` and run `./deploy.sh` again.
+3. Open Platform, Server health, and write who gets told when something is wrong.
 4. **Copy `.env` and `.env.db` to a password manager.** Without `CREDENTIAL_KEYS` and `APP_KEY` nobody can read the saved courier logins, not even from a backup.
 5. For emails to buyers and invitations, fill in the `MAIL_` lines.
+
+## On a server with CloudPanel
+
+CloudPanel already owns ports 80 and 443, so Auxoraship becomes one more site there. `tools/pack.sh auxoraship-install.sh` makes one file. Point the address to the server in your DNS, copy the file to the server, and run it as root:
+
+```bash
+bash auxoraship-install.sh auxoraship.example.com you@example.com "Your company"
+```
+
+It asks before it installs Docker, puts everything in `/opt/auxoraship`, listens only on this machine (port 8090 or the next free one), adds a reverse proxy site in CloudPanel and gets its certificate. It stops without a change when the address is already another site. To update, run a newer file with the same address.
+
+With another web server in front, use `./setup.sh ship.example.com --behind 8090` and pass visitors on to `http://127.0.0.1:8090` with the usual `Host`, `X-Forwarded-For` and `X-Forwarded-Proto` headers.
 
 ## New version
 

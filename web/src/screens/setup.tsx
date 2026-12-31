@@ -88,7 +88,17 @@ export function Security() {
 }
 
 export function Platform() {
-  return <><Head title="Platform" sub="For the people who run Auxoraship." /><Tabs tabs={[{ id: "companies", label: "Companies", body: () => <Companies /> }, { id: "apps", label: "One-click setup", body: () => <OneClick /> }]} /></>;
+  return <><Head title="Platform" sub="For the people who run Auxoraship." /><Tabs tabs={[{ id: "companies", label: "Companies", body: () => <Companies /> }, { id: "apps", label: "One-click setup", body: () => <OneClick /> }, { id: "health", label: "Server health", body: () => <Health /> }]} /></>;
+}
+function Health() {
+  const h = useGet("/panel/platform/health", 60000);
+  return <Load of={h}>{(d) => <><Card title="Checks"><table className="mini"><tbody>{d.checks.map((c: Row) => <tr key={c.code}><td>{c.name}</td><td>{c.value}</td><td className="right"><Chip t={c.state === "ok" ? "ok" : c.state === "bad" ? "bad" : "mute"}>{c.state === "ok" ? "Good" : c.state === "bad" ? "Problem" : "Not known"}</Chip></td></tr>)}</tbody></table></Card>
+    <Card title="Who gets told" actions={(d.emails.length > 0 || d.webhook_set) && <Act small run={() => api("/panel/platform/alerts/test", "POST", {})} done="The test message is sent">Send a test</Act>}>
+      {!d.email_ready && <Note t="warn">This server cannot send email yet. Fill in the MAIL_ lines in deploy/.env and deploy again.</Note>}
+      <Form keep initial={{ list: d.emails.join(", ") }} button="Save" onDone={() => { toast("Saved"); h.reload(); }} submit={(v) => api("/panel/platform/alerts", "PUT", { emails: String(v.list ?? "").split(/[\s,;]+/).filter(Boolean), webhook_url: v.webhook_url, heartbeat_url: v.heartbeat_url })} fields={[
+        { name: "list", label: "Email addresses", placeholder: "you@example.com", help: "Up to five, with a comma between them. A problem is told once, then once a day until it is solved." },
+        { name: "webhook_url", label: "Chat webhook", placeholder: d.webhook_set ? "Saved" : "https://", help: d.webhook_set ? "Leave empty to keep the saved address. Write - to remove it." : "An incoming webhook of Slack, Google Chat or any address that takes {\"text\": \"…\"}." },
+        { name: "heartbeat_url", label: "Address to call while all is well", placeholder: d.heartbeat_set ? "Saved" : "https://", help: d.heartbeat_set ? "Leave empty to keep the saved address. Write - to remove it." : "A server that is down cannot warn you. Make a check at an outside uptime service, set it to 15 minutes, and paste its ping address here." }]} /></Card></>}</Load>;
 }
 /** The apps that Auxoraship registers once, so that companies connect without keys. */
 function OneClick() {
