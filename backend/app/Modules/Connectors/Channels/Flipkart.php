@@ -36,6 +36,16 @@ final class Flipkart extends ChannelAdapter
         if (is_string($t)) {
             return $t;
         }
+        if ($this->viaApp()) {
+            return $this->renewed('Flipkart', function (string $old) {
+                $r = $this->http->call('login', 'GET', self::BASE.'/oauth-service/oauth/token', ['secret' => true, 'query' => ['grant_type' => 'refresh_token', 'refresh_token' => $old], 'basic' => [$this->credential('app_id'), $this->credential('app_secret')]]);
+                if (! $r->ok() || ! $r->json('access_token')) {
+                    throw new LoginFailed('Flipkart did not renew the permission. Connect the account again.', in_array($r->status, [400, 401], true));
+                }
+
+                return ['access' => [$r->json('access_token'), (int) $r->json('expires_in', 3600)], 'refresh' => $r->json('refresh_token') ? [$r->json('refresh_token'), 180 * 86400] : null];
+            });
+        }
         $r = $this->http->call('login', 'GET', self::BASE.'/oauth-service/oauth/token', ['secret' => true, 'query' => ['grant_type' => 'client_credentials', 'scope' => 'Seller_Api'], 'basic' => [$this->credential('app_id'), $this->credential('app_secret')]]);
         if (! $r->ok() || ! $r->json('access_token')) {
             throw new LoginFailed('Flipkart did not accept the login: '.($r->json('error_description') ?? $r->error ?? 'error '.$r->status), in_array($r->status, [400, 401], true));
@@ -64,7 +74,7 @@ final class Flipkart extends ChannelAdapter
     {
         $r = $this->filter('check', ['type' => 'preDispatch', 'states' => ['APPROVED']], 1);
 
-        return $r->ok() ? Result::ok(['external_account_id' => $this->credential('app_id'), 'name' => 'Flipkart'], $r->requestId) : self::why($r);
+        return $r->ok() ? Result::ok(['external_account_id' => $this->viaApp() ? null : $this->credential('app_id'), 'name' => 'Flipkart'], $r->requestId) : self::why($r);
     }
 
     /** Flipkart has no "changed since" filter. Each run reads all open shipments, then the cancellations of the last days. */

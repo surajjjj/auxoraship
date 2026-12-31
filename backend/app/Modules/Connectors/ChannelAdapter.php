@@ -7,6 +7,8 @@ use App\Models\IntegrationAccount;
 /** One class per store platform. Orders are returned in the same shape that the public API accepts. */
 abstract class ChannelAdapter
 {
+    use ReadsCredentials;
+
     protected ProviderHttp $http;
 
     protected const PER_MINUTE = 100;
@@ -49,11 +51,6 @@ abstract class ChannelAdapter
     public static function webhookHelp(): string
     {
         return 'Auxoraship adds the webhooks to your store by itself, and also checks for changed orders every 5 minutes.';
-    }
-
-    protected function credential(string $key): string
-    {
-        return (string) ((Vault::get($this->account, 'api_key') ?? [])[$key] ?? '');
     }
 
     protected static function minor(mixed $amount): int

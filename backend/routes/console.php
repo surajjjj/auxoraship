@@ -4,6 +4,7 @@ use App\Models\ImportJob;
 use App\Models\ReportExport;
 use App\Models\User;
 use App\Modules\Connectors\Catalogue;
+use App\Modules\Connectors\PlatformApps;
 use App\Modules\Connectors\Vault;
 use App\Modules\Platform\Housekeeping;
 use App\Modules\Tracking\Tracker;
@@ -67,6 +68,7 @@ Artisan::command('auxoraship:rewrap', function () {
     Tenancy::each(function () use (&$n) {
         $n += Vault::rewrap();
     });
+    $n += PlatformApps::rewrap();
     $this->info("$n secrets now use the newest key.");
 })->purpose('After adding a new CREDENTIAL_KEYS entry: move all stored secrets to it');
 

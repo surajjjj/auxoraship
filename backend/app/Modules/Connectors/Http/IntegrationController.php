@@ -15,6 +15,7 @@ use App\Models\Warehouse;
 use App\Modules\Connectors\Accounts;
 use App\Modules\Connectors\Catalogue;
 use App\Modules\Connectors\Custom\Definition;
+use App\Modules\Connectors\OneClick;
 use App\Modules\Connectors\Registry;
 use App\Modules\Connectors\Vault;
 use App\Modules\Files\PullFiles;
@@ -36,7 +37,7 @@ final class IntegrationController
         $v = ConnectorVersion::where('connector_id', $c->id)->orderByDesc('released_at')->first();
         $class = Registry::classFor($c->code);
 
-        return $c->only('id', 'code', 'name', 'kind', 'status', 'docs_url', 'access_note') + ['can_connect' => $class && in_array($c->status, ['beta', 'live'], true) && ($c->code !== 'test_courier' || config('auxoraship.test_courier_enabled')), 'capabilities' => $v ? $v->connectorCapabilities->map(fn ($x) => $x->only('capability', 'support', 'evidence_url', 'verified_at', 'notes') + ['label' => Catalogue::CAPABILITIES[$x->capability] ?? $x->capability]) : []]
+        return $c->only('id', 'code', 'name', 'kind', 'status', 'docs_url', 'access_note') + ['one_click' => OneClick::info($c->code), 'can_connect' => $class && in_array($c->status, ['beta', 'live'], true) && ($c->code !== 'test_courier' || config('auxoraship.test_courier_enabled')), 'capabilities' => $v ? $v->connectorCapabilities->map(fn ($x) => $x->only('capability', 'support', 'evidence_url', 'verified_at', 'notes') + ['label' => Catalogue::CAPABILITIES[$x->capability] ?? $x->capability]) : []]
             + ($full ? ['fields' => $class ? $class::fields() : [], 'webhook_help' => $class ? $class::webhookHelp() : null] : []);
     }
 

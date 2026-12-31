@@ -33,7 +33,7 @@ final class EInvoicing
         if (! self::needed($i)) {
             throw Problem::conflict('no_irn_needed', 'Only an issued invoice to a buyer with a GSTIN, or an export, gets an IRN. Add the GSTIN to the order first.');
         }
-        $a = Registry::active('cleartax') ?? throw Problem::conflict('not_connected', 'Connect an e-invoice account under Integrations first.');
+        $a = Registry::active('cleartax') ?? throw Problem::conflict('not_connected', 'Connect an e-invoice account in Settings, under API and connections, first.');
         $body = self::body($i);
         $e = EInvoice::firstOrCreate(['invoice_id' => $i->id], ['integration_account_id' => $a->id]);
         if (in_array($e->status, ['registered', 'cancelled'], true)) {

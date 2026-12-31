@@ -16,6 +16,8 @@ use Carbon\CarbonImmutable;
  */
 abstract class CourierAdapter
 {
+    use ReadsCredentials;
+
     protected ProviderHttp $http;
 
     public function __construct(protected readonly IntegrationAccount $account)
@@ -168,13 +170,6 @@ abstract class CourierAdapter
     public static function webhookHelp(): string
     {
         return 'Give this URL and secret to your courier account manager. Until then, tracking is fetched every 30 minutes.';
-    }
-
-    protected function credential(string $key): string
-    {
-        $c = Vault::get($this->account, 'api_key');
-
-        return (string) ($c[$key] ?? '');
     }
 
     protected function live(): bool

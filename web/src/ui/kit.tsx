@@ -57,14 +57,15 @@ export function useUrl() {
   return { get: (k: string) => q.get(k) ?? "", set, q };
 }
 
-export function Tabs({ tabs }: { tabs: { id: string; label: string; show?: boolean; count?: number; body: () => ReactNode }[] }) {
+/** `param` names the word in the address. Tabs inside another tab use their own word. */
+export function Tabs({ tabs, param = "tab" }: { param?: string; tabs: { id: string; label: string; show?: boolean; count?: number; body: () => ReactNode }[] }) {
   const url = useUrl();
   const list = tabs.filter((t) => t.show !== false);
-  const now = list.find((t) => t.id === url.get("tab")) ?? list[0];
+  const now = list.find((t) => t.id === url.get(param)) ?? list[0];
   const path = usePathname();
   if (!now) return <Empty title="Your role cannot see this page" />;
   return <>
-    <nav className="tabs" aria-label="Sections">{list.map((t) => <Link key={t.id} href={`${path}?tab=${t.id}`} aria-current={t === now ? "page" : undefined}>{t.label}{t.count ? <i>{t.count}</i> : null}</Link>)}</nav>
+    <nav className="tabs" aria-label="Sections">{list.map((t) => <Link key={t.id} href={param === "tab" ? `${path}?tab=${t.id}` : `${path}?tab=${url.get("tab")}&${param}=${t.id}`} aria-current={t === now ? "page" : undefined}>{t.label}{t.count ? <i>{t.count}</i> : null}</Link>)}</nav>
     <div key={now.id}>{now.body()}</div>
   </>;
 }

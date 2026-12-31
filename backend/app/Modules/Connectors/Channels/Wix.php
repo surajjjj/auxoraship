@@ -3,10 +3,12 @@
 namespace App\Modules\Connectors\Channels;
 
 use App\Modules\Connectors\ChannelAdapter;
+use App\Modules\Connectors\LoginFailed;
 use App\Modules\Connectors\ProviderResponse;
 use App\Modules\Connectors\Result;
+use App\Modules\Connectors\Vault;
 
-/** Wix eCommerce Orders API with an API key. Webhooks need a published Wix app, so orders are asked for every few minutes. */
+/** Wix eCommerce Orders API with an API key, or with the Auxoraship app. Webhooks need a published Wix app, so orders are asked for every few minutes. */
 final class Wix extends ChannelAdapter
 {
     public static function code(): string
@@ -22,16 +24,34 @@ final class Wix extends ChannelAdapter
         ];
     }
 
+    private function token(): string
+    {
+        $t = Vault::get($this->account, 'oauth_access');
+        if (is_string($t)) {
+            return $t;
+        }
+        $r = $this->http->call('login', 'POST', 'https://www.wixapis.com/oauth2/token', ['secret' => true, 'json' => ['grant_type' => 'client_credentials', 'client_id' => $this->credential('app_id'), 'client_secret' => $this->credential('app_secret'), 'instance_id' => $this->credential('instance_id')]]);
+        if (! $r->ok() || ! $r->json('access_token')) {
+            throw new LoginFailed('Wix did not accept the login. Check that the app is still installed on this site.', in_array($r->status, [400, 401, 403, 404], true));
+        }
+        Vault::put($this->account, 'oauth_access', $r->json('access_token'), now()->addSeconds(max(60, (int) $r->json('expires_in', 14400) - 300)));
+
+        return $r->json('access_token');
+    }
+
     private function call(string $op, string $method, string $path, array $json = []): ProviderResponse
     {
-        return $this->http->call($op, $method, 'https://www.wixapis.com/ecom/v1'.$path, ['headers' => ['Authorization' => $this->credential('api_key'), 'wix-site-id' => $this->credential('site_id')]] + ($method === 'GET' ? [] : ['json' => $json]));
+        // An app gets a token for one site. An API key names the site in a header.
+        $login = $this->viaApp() ? ['Authorization' => $this->token()] : ['Authorization' => $this->credential('api_key'), 'wix-site-id' => $this->credential('site_id')];
+
+        return $this->http->call($op, $method, 'https://www.wixapis.com/ecom/v1'.$path, ['headers' => $login] + ($method === 'GET' ? [] : ['json' => $json]));
     }
 
     public function check(): Result
     {
         $r = $this->call('check', 'POST', '/orders/search', ['search' => ['cursorPaging' => ['limit' => 1]]]);
 
-        return $r->ok() ? Result::ok(['external_account_id' => $this->credential('site_id'), 'name' => 'Wix'], $r->requestId) : $r->failure((string) $r->json('message', ''));
+        return $r->ok() ? Result::ok(['external_account_id' => $this->viaApp() ? $this->credential('instance_id') : $this->credential('site_id'), 'name' => 'Wix'], $r->requestId) : $r->failure((string) $r->json('message', ''));
     }
 
     public function changedOrders(?string $cursor, ?string $since): Result

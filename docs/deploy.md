@@ -20,6 +20,15 @@ Open `https://ship.example.com`. The certificate is made by itself. Then:
 
 `git pull && ./deploy.sh`. It makes a backup first, then updates the database, then starts the new version.
 
+## One-click connect
+
+1. Make yourself platform administrator: `php artisan auxoraship:platform-admin you@example.com`, and turn on two-step sign-in.
+2. Open Platform, One-click setup. Copy the return address, which is `PANEL_URL` with `/connect/callback`.
+3. Register one app at Shopify, Amazon, Flipkart, Wix and BigCommerce. Each card lists the steps and links the official document. Shopify and Amazon review apps that other companies use, so start early.
+4. Type the ID and secret into the card. They are encrypted and never shown again.
+
+WooCommerce needs none of this. Its stores must be able to reach `PUBLIC_API_URL` over https.
+
 ## What runs
 
 | Service | Work |

@@ -6,12 +6,24 @@
 
 1. **Warehouse, New warehouse:** जहाँ से parcel जाता है, उसका पूरा address और phone।
 2. **Inventory, Products:** हर SKU का weight और size भरें। गलत weight से courier बाद में extra charge लगाता है।
-3. **Integrations, Add new:** store (Shopify, WooCommerce, Magento, Amazon, Flipkart वगैरह) और courier जोड़ें। अपनी website के लिए **Settings, API keys**।
+3. **Settings, API and connections:** store, courier, SMS, WhatsApp, email और अपनी API, सब यहीं से जुड़ते हैं। नीचे "एक click में connect" देखें।
 4. **Settings, Company:** GSTIN और legal name। Invoice के लिए ज़रूरी है।
 5. **Settings, Shipping:** default box, label का paper size, और courier चुनने में price, speed, delivery record, RTO का वज़न।
 6. **Team, Invite:** staff को role के साथ बुलाएँ। Packing वाले को Warehouse role दें, उसे पैसों का हिसाब नहीं दिखेगा।
 
 Courier key आने तक **Test courier** से पूरा काम सीख सकते हैं। उसके हर parcel पर TEST लिखा रहता है और वह असली हिसाब में नहीं गिना जाता।
+
+## एक click में connect
+
+सब कुछ **Settings, API and connections** में है। हर card पर लिखा है कि वह कैसे जुड़ता है:
+
+- **One click:** Connect दबाएँ, company की अपनी site पर login करके Allow दबाएँ। कोई key copy नहीं करनी। यह तरीका WooCommerce, Shopify, Amazon marketplace, Amazon Shipping, Flipkart, Wix और BigCommerce में है।
+- **Paste the key once:** Connect दबाएँ, courier या service की key एक बार paste करें। Panel उसी समय असली call से जाँचता है। Delhivery, Shadowfax, Ekart, FedEx, DHL, Aramex, Magento, PrestaShop, OpenCart, MSG91, WhatsApp, ClearTax, SFTP और email ऐसे जुड़ते हैं, क्योंकि ये कंपनियाँ login वाला तरीका नहीं देतीं या Auxoraship में अभी वह बना नहीं है।
+- **Not possible yet:** Card के नीचे वजह लिखी है।
+
+WooCommerce का one click server पर https लगते ही चलता है। बाकी छह के लिए Auxoraship को उस कंपनी में एक बार अपना app register करना है और उसकी ID **Platform, One-click setup** में डालनी है। यह सिर्फ platform admin करता है। तब तक वही stores key से जुड़ते हैं।
+
+Login खत्म हो जाए तो account खोलकर **Connect again** दबाएँ। Orders और settings वैसे ही रहते हैं।
 
 ## रोज़ का काम
 
@@ -56,7 +68,7 @@ DHL और Aramex में booking को panel से cancel नहीं क�
 
 ## खरीदार को SMS और WhatsApp
 
-**Integrations** में MSG91 या WhatsApp जोड़ें, फिर **Settings, Messages to buyers** में हर मौके का मंज़ूर हुआ template चुनें। बिना मंज़ूरी वाला text नहीं जाता।
+**Settings, API and connections** में MSG91, WhatsApp या अपना email (Gmail, Zoho वगैरह) जोड़ें, फिर **Settings, Messages to buyers** में हर मौके का मंज़ूर हुआ template चुनें। बिना मंज़ूरी वाला text नहीं जाता।
 
 ## E-invoice और SFTP
 

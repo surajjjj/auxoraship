@@ -5630,6 +5630,20 @@ components:
           - live
           - suspended
           - retired
+        one_click:
+          description: Set when a company can connect by signing in at the provider. The panel does this; it needs a person.
+          type:
+          - object
+          - 'null'
+          properties:
+            ready:
+              type: boolean
+              description: False until Auxoraship has registered its app at the provider
+            ask:
+              type:
+              - object
+              - 'null'
+              description: What the person types first, such as the store address
         capabilities:
           type: array
           items:

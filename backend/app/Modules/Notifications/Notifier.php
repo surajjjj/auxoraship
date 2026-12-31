@@ -49,7 +49,7 @@ final class Notifier
         }
     }
 
-    private const PROVIDER = ['sms' => 'msg91', 'whatsapp' => 'whatsapp_cloud'];
+    private const PROVIDER = ['sms' => 'msg91', 'whatsapp' => 'whatsapp_cloud', 'email' => 'smtp'];
 
     public static function account(string $channel): ?IntegrationAccount
     {
@@ -80,6 +80,7 @@ final class Notifier
         }
     }
 
+    /** Whether this server itself can send email. A company can also connect its own mail server. */
     public static function emailConnected(): bool
     {
         return ! in_array(config('mail.default'), ['log', 'array', null], true);
@@ -96,8 +97,8 @@ final class Notifier
         $email = $channel === 'email';
         $to = $email ? $customer?->email : $customer?->phone_e164;
         $problem = match (true) {
-            $email && ! self::emailConnected() => 'Email is not connected on this server.',
-            ! $email && ! self::account($channel) => ($channel === 'sms' ? 'SMS' : 'WhatsApp').' is not connected. Add it under Integrations.',
+            $email && ! self::account('email') && ! self::emailConnected() => 'Email is not connected. Add it in Settings, under API and connections.',
+            ! $email && ! self::account($channel) => ($channel === 'sms' ? 'SMS' : 'WhatsApp').' is not connected. Add it in Settings, under API and connections.',
             ! $to => $email ? 'The buyer has no email address.' : 'The buyer has no phone number.',
             ! $t || $t->status !== 'approved' || (! $email && ! $t->provider_template_id) => 'There is no approved template.',
             default => null,

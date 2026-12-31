@@ -57,7 +57,7 @@ final class AmazonShipping extends CourierAdapter
         $r = $this->call('check', 'GET', '/accessPoints', ['query' => ['accessPointTypes' => 'HELIX', 'countryCode' => 'IN', 'postalCode' => '560001']]);
 
         // A 400 about the parameters still proves that the login and role were accepted.
-        return $r->ok() || $r->status === 400 ? Result::ok([], $r->requestId) : $r->failure((string) $r->json('errors.0.message', ''));
+        return $r->ok() || $r->status === 400 ? Result::ok(['external_account_id' => $this->credential('selling_partner_id') ?: null], $r->requestId) : $r->failure((string) $r->json('errors.0.message', ''));
     }
 
     private function address(array $a): array

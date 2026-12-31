@@ -17,7 +17,7 @@ export function Overview() {
     <Head title="Overview" sub={me.company.name}><select aria-label="Period" value={days} onChange={(e) => url.set({ days: e.target.value })}>{["7", "30", "90"].map((d) => <option key={d} value={d}>Last {d} days</option>)}</select></Head>
     <Load of={o} rows={10}>{(d) => <>
       <Setup s={d.setup} />
-      {d.setup.broken > 0 && <Note t="bad">{d.setup.broken} connection stopped working. <Link href="/integrations?status=error">See what is wrong</Link></Note>}
+      {d.setup.broken > 0 && <Note t="bad">{d.setup.broken} connection stopped working. <Link href="/settings?tab=connections">See what is wrong</Link></Note>}
       {d.shipments.unknown > 0 && <Note t="warn">{d.shipments.unknown} booking has no clear answer from the courier. <Link href="/shipments?status=booking_unknown">Check before you book again</Link></Note>}
       <h2 style={{ margin: "4px 0 8px" }}>To do now</h2>
       <div className="stats">
@@ -45,7 +45,7 @@ export function Overview() {
 }
 
 function Setup({ s }: { s: Row }) {
-  const steps: [boolean, string, string, string][] = [[s.warehouses > 0, "Add your warehouse", "/warehouse", "Add"], [s.stores > 0 || s.orders > 0, "Connect your store, or add orders by hand or file", "/integrations?tab=catalogue&kind=channel", "Connect"], [s.couriers > 0, s.test_couriers > 0 ? "Connect a real courier (the test courier is on)" : "Connect a courier", "/integrations?tab=catalogue&kind=courier", "Connect"]];
+  const steps: [boolean, string, string, string][] = [[s.warehouses > 0, "Add your warehouse", "/warehouse", "Add"], [s.stores > 0 || s.orders > 0, "Connect your store, or add orders by hand or file", "/settings?tab=connections", "Connect"], [s.couriers > 0, s.test_couriers > 0 ? "Connect a real courier (the test courier is on)" : "Connect a courier", "/settings?tab=connections", "Connect"]];
   if (steps.every((x) => x[0])) return null;
   return <Card title="Get ready to ship"><ol className="steps">{steps.map(([ok, t, href, b], i) => <li key={t} className={ok ? "done" : ""}><span>{ok ? "✓" : i + 1}</span><span className="grow">{t}</span>{!ok && <Link className="btn small" href={href}>{b}</Link>}</li>)}</ol></Card>;
 }

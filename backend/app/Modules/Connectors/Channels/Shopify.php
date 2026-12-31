@@ -52,6 +52,16 @@ final class Shopify extends ChannelAdapter
         if (is_string($t)) {
             return $t;
         }
+        if ($this->viaApp()) {
+            return $this->renewed('Shopify', function (string $old) {
+                $r = $this->http->call('login', 'POST', "https://{$this->shop()}/admin/oauth/access_token", ['secret' => true, 'form' => ['grant_type' => 'refresh_token', 'refresh_token' => $old, 'client_id' => $this->credential('client_id'), 'client_secret' => $this->credential('client_secret')]]);
+                if (! $r->ok() || ! $r->json('access_token')) {
+                    throw new LoginFailed('Shopify did not renew the permission. Connect the store again.', in_array($r->status, [400, 401, 403, 404], true));
+                }
+
+                return ['access' => [$r->json('access_token'), (int) $r->json('expires_in', 3600)], 'refresh' => $r->json('refresh_token') ? [$r->json('refresh_token'), (int) $r->json('refresh_token_expires_in', 7776000)] : null];
+            });
+        }
         $r = $this->http->call('login', 'POST', "https://{$this->shop()}/admin/oauth/access_token", ['secret' => true, 'form' => ['grant_type' => 'client_credentials', 'client_id' => $this->credential('client_id'), 'client_secret' => $this->credential('client_secret')]]);
         if (! $r->ok() || ! $r->json('access_token')) {
             throw new LoginFailed('Shopify did not accept the login. Check that the app is installed on this store.', in_array($r->status, [400, 401, 403, 404], true));

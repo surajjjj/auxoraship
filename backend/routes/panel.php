@@ -4,6 +4,7 @@
 
 use App\Modules\Automation\Http\AutomationController as Automation;
 use App\Modules\Connectors\Http\IntegrationController as Integrations;
+use App\Modules\Connectors\Http\OneClickController;
 use App\Modules\Events\Http\WebhookController as Webhooks;
 use App\Modules\Files\Http\FileController as Files;
 use App\Modules\Finance\Http\FinanceController as Finance;
@@ -144,6 +145,8 @@ $can('integrations:read', function () {
     Route::get('custom-connectors/{id}', [Integrations::class, 'customShow']);
 });
 $can('integrations:write', function () {
+    Route::post('connect/start', [OneClickController::class, 'start'])->middleware('throttle:20,1');
+    Route::post('connect/finish', [OneClickController::class, 'finish'])->middleware('throttle:20,1');
     Route::patch('integrations/{id}', [Integrations::class, 'update']);
     Route::post('integrations/{id}/power', [Integrations::class, 'pause']);
     Route::post('integrations/{id}/webhook-secret', [Integrations::class, 'webhookSecret']);

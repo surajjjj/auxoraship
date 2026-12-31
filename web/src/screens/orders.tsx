@@ -75,7 +75,7 @@ export function Orders() {
         { key: "ship", label: "", get: () => "", cell: (r) => r.status === "ready" && me.can("shipments:write") ? <Button small onClick={() => shipOrder(r, (s) => location.pathname === "/orders" && s && undefined)}>Ship</Button> : null },
       ]}
       bulk={[...(me.can("shipments:write") ? [{ label: "Book couriers", run: async (ids: string[]) => { try { watchJob("Booking couriers", await api("shipments/bulk-book", "POST", { ids })); } catch (e) { toast((e as Error).message, "bad"); } } }] : []), ...(write ? [{ label: "Hold", run: bulk("hold", "Hold") }, { label: "Release", run: bulk("release", "Release") }, { label: "Add tag", run: bulk("tag", "Add tag") }, { label: "Set warehouse", run: bulk("warehouse", "Set warehouse") }, { label: "Cancel", danger: true, run: bulk("cancel", "Cancel orders") }] : [])]}
-      empty={<Empty title="No orders yet"><p>Connect a store and the orders come in by themselves. You can also import a file or add one by hand.</p>{me.can("integrations:read") && <Link className="btn main" href="/integrations?tab=catalogue&kind=channel">Connect a store</Link>}</Empty>} />
+      empty={<Empty title="No orders yet"><p>Connect a store and the orders come in by themselves. You can also import a file or add one by hand.</p>{me.can("integrations:read") && <Link className="btn main" href="/settings?tab=connections">Connect a store</Link>}</Empty>} />
     {url.get("id") && <Order key={url.get("id")} id={url.get("id")} close={() => url.set({ id: null })} />}
   </>;
 }

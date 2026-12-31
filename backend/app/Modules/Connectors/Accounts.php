@@ -28,7 +28,8 @@ use Illuminate\Support\Str;
 /** Connecting, testing and disconnecting stores and couriers. */
 final class Accounts
 {
-    public static function create(array $d): IntegrationAccount
+    /** @param  ?array  $granted  what the provider gave after a one-click sign-in (see OneClick) */
+    public static function create(array $d, ?array $granted = null): IntegrationAccount
     {
         if (! empty($d['custom_connector_id'])) {
             $custom = CustomConnector::findOrFail($d['custom_connector_id']);
@@ -56,11 +57,12 @@ final class Accounts
                 $d['environment'] = 'sandbox';
             }
         }
-        $credentials = self::clean($fields, $d['credentials'] ?? [], []);
+        $credentials = $granted ? $granted['credentials'] : self::clean($fields, $d['credentials'] ?? [], []);
 
-        $a = DB::transaction(function () use ($d, $kind, $link, $credentials, $class) {
+        $a = DB::transaction(function () use ($d, $kind, $link, $credentials, $class, $granted) {
             $a = IntegrationAccount::create($link + ['kind' => $kind, 'label' => $d['label'], 'environment' => $d['environment'] ?? 'live', 'settings' => $d['settings'] ?? []]);
             Vault::put($a, 'api_key', $credentials);
+            self::putTokens($a, $granted ?? []);
             $secret = Str::random(40);
             Vault::put($a, 'webhook_secret', $secret);
             InboundEndpoint::create(['integration_account_id' => $a->id, 'public_token' => Str::lower(Str::random(40)), 'verification' => $kind === 'courier' ? $class::webhookVerification() : 'hmac_sha256']);
@@ -113,7 +115,7 @@ final class Accounts
         }, ...($v->definition['fields'] ?? [])];
     }
 
-    private static function clean(array $fields, array $given, array $old): array
+    public static function clean(array $fields, array $given, array $old): array
     {
         $out = [];
         foreach ($fields as $f) {
@@ -149,6 +151,9 @@ final class Accounts
         }
         Audit::save('integration.updated', $a);
         if (! empty($d['credentials'])) {
+            if (self::viaApp($a)) {
+                throw Problem::conflict('one_click', 'This account was connected by signing in, so it has no keys to change. Connect it again instead.');
+            }
             Vault::put($a, 'api_key', self::clean(self::fields($a), $d['credentials'], Vault::get($a, 'api_key') ?: []));
             self::dropTokens($a);
             Audit::log('integration.credentials_changed', $a);
@@ -156,9 +161,39 @@ final class Accounts
         }
     }
 
+    /** A new sign-in for an account that exists. Its orders, shipments and settings stay. */
+    public static function renew(IntegrationAccount $a, array $granted): void
+    {
+        DB::transaction(function () use ($a, $granted) {
+            $was = self::viaApp($a);
+            Vault::put($a, 'api_key', $granted['credentials']);
+            self::dropTokens($a);
+            self::putTokens($a, $granted);
+            // Another app signs webhooks in another way, so they are registered again.
+            $same = $was === (($granted['credentials']['via'] ?? '') === 'app');
+            $a->update(['status' => 'pending', 'settings' => ($same ? [] : ['webhooks_on' => false]) + ($a->settings ?? [])]);
+            Audit::log('integration.connected_again', $a);
+        });
+        self::test($a);
+    }
+
+    private static function putTokens(IntegrationAccount $a, array $granted): void
+    {
+        foreach (['access' => 300, 'refresh' => 0] as $k => $early) {
+            if (isset($granted[$k])) {
+                Vault::put($a, "oauth_$k", $granted[$k][0], now()->addSeconds(max(60, $granted[$k][1] - $early)));
+            }
+        }
+    }
+
+    public static function viaApp(IntegrationAccount $a): bool
+    {
+        return ((Vault::get($a, 'api_key') ?: [])['via'] ?? '') === 'app';
+    }
+
     private static function dropTokens(IntegrationAccount $a): void
     {
-        IntegrationCredential::where('integration_account_id', $a->id)->where('credential_type', 'oauth_access')->whereNull('superseded_at')->update(['superseded_at' => now(), 'ciphertext' => '\\x', 'wrapped_data_key' => '\\x']);
+        IntegrationCredential::where('integration_account_id', $a->id)->whereIn('credential_type', ['oauth_access', 'oauth_refresh'])->whereNull('superseded_at')->update(['superseded_at' => now(), 'ciphertext' => '\\x', 'wrapped_data_key' => '\\x']);
     }
 
     /** @return array{succeeded: bool, checks: list<array{name: string, passed: bool, message: string}>} */
@@ -265,9 +300,10 @@ final class Accounts
         $out = ['id' => $a->id, 'connector_code' => $code, 'label' => $a->label, 'kind' => $a->kind, 'environment' => $a->environment, 'status' => $a->status, 'last_success_at' => $a->last_success_at, 'last_error' => $a->last_error,
             'connector_name' => $a->custom_connector_version_id ? CustomConnector::find(CustomConnectorVersion::find($a->custom_connector_version_id)?->custom_connector_id)?->name : Connector::where('code', $code)->value('name')];
         if ($full) {
+            $via = $a->status !== 'revoked' && self::viaApp($a);
             $c = $a->status === 'revoked' ? [] : (Vault::get($a, 'api_key') ?: []);
             $class = Registry::classOf($a);
-            $out += ['fields' => array_map(fn ($f) => $f + ['value' => ($f['type'] ?? '') === 'password' ? null : ($c[$f['key']] ?? null), 'is_set' => ($c[$f['key']] ?? '') !== ''], self::fields($a)),
+            $out += ['via_app' => $via, 'one_click' => OneClick::info($code), 'fields' => $via ? [] : array_map(fn ($f) => $f + ['value' => ($f['type'] ?? '') === 'password' ? null : ($c[$f['key']] ?? null), 'is_set' => ($c[$f['key']] ?? '') !== ''], self::fields($a)),
                 'settings' => $a->settings, 'webhook_url' => self::hookUrl($a), 'webhook_help' => $class::webhookHelp(), 'webhook_secret_set' => Vault::get($a, 'webhook_secret') !== null];
         }
 

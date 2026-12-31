@@ -6,7 +6,7 @@ Commands are for `deploy/`. Write `docker compose --env-file .env --env-file .en
 
 - `GET /up` answers 200 when Laravel works. Let a monitor (for example Uptime Kuma) call it each minute.
 - `dc ps` shows every service. `dc logs -f worker` shows the background work.
-- In the panel: Overview shows broken connections, unclear bookings and late answers. Integrations shows each call to a courier and its answer.
+- In the panel: Overview shows broken connections, unclear bookings and late answers. Settings, API and connections shows each call to a courier and its answer.
 - Staff see all companies with failing connections under Companies.
 
 | Sign | Look at |
@@ -14,7 +14,7 @@ Commands are for `deploy/`. Write `docker compose --env-file .env --env-file .en
 | Bookings stay "booking" | `dc logs worker`; `./ax.sh horizon:status` |
 | Many "check with the courier" | the courier was slow or down; use "Ask the courier again" in the shipment |
 | Tracking is old | `dc logs scheduler`; the connection's calls in the panel |
-| Webhooks do not arrive | Webhooks, Deliveries: answer and tries. After 8 tries a message stops and can be sent again. |
+| Webhooks do not arrive | Settings, Webhooks, Deliveries: answer and tries. After 8 tries a message stops and can be sent again. |
 
 ## Backup
 

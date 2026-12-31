@@ -62,7 +62,7 @@ final class AmazonSeller extends ChannelAdapter
     {
         $r = $this->call('check', 'GET', '/orders/2026-01-01/orders', ['query' => ['marketplaceIds' => self::INDIA, 'lastUpdatedAfter' => now()->subHour()->toIso8601ZuluString(), 'maxResultsPerPage' => 1]]);
 
-        return $r->ok() ? Result::ok(['name' => 'Amazon.in'], $r->requestId) : self::why($r);
+        return $r->ok() ? Result::ok(['external_account_id' => $this->credential('selling_partner_id') ?: null, 'name' => 'Amazon.in'], $r->requestId) : self::why($r);
     }
 
     public function changedOrders(?string $cursor, ?string $since): Result

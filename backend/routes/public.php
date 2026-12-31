@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Connectors\Http\OneClickController;
 use App\Modules\Events\ReceiveWebhook;
 use App\Modules\Files\Http\FileController;
 use App\Modules\OAuth\OAuthController;
@@ -21,6 +22,9 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::post('oauth/token', [OAuthController::class, 'token']);
     Route::post('oauth/revoke', [OAuthController::class, 'revoke']);
 });
+
+// A WooCommerce store sends its new key here after the owner clicked Approve. The unguessable attempt number is the proof.
+Route::post('public/connect/woocommerce', [OneClickController::class, 'woocommerce'])->middleware('throttle:60,1');
 
 Route::get('public/track/{token}', [PublicController::class, 'show'])->middleware('throttle:60,1');
 Route::post('public/track/{token}/ask', [PublicController::class, 'ask'])->middleware('throttle:6,1');

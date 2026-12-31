@@ -1,5 +1,6 @@
-import { Webhooks } from "@/screens/setup";
+import { redirect } from "next/navigation";
 
+/** Webhooks moved to Settings. */
 export default function Page() {
-  return <Webhooks />;
+  redirect("/settings?tab=webhooks");
 }

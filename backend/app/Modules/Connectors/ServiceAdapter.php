@@ -7,6 +7,8 @@ use App\Models\IntegrationAccount;
 /** An account that is neither a store nor a courier: SMS, WhatsApp, a file server, the GST invoice portal. */
 abstract class ServiceAdapter
 {
+    use ReadsCredentials;
+
     protected ProviderHttp $http;
 
     protected const PER_MINUTE = 300;
@@ -49,10 +51,5 @@ abstract class ServiceAdapter
     public static function webhookHelp(): string
     {
         return 'This service sends no messages to Auxoraship.';
-    }
-
-    protected function credential(string $key): string
-    {
-        return (string) ((Vault::get($this->account, 'api_key') ?: [])[$key] ?? '');
     }
 }

@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
         { key: "Permissions-Policy", value: "geolocation=(), microphone=(), payment=()" },
         { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'${process.env.NODE_ENV === "development" ? " ws:" : ""}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` },
       ],
+    }, {
+      // The address holds a one-time code from the provider. It must not travel on to another page.
+      source: "/connect/callback",
+      headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
     }];
   },
 };

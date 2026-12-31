@@ -9,7 +9,7 @@ import { MeContext, type Me } from "@/lib/me";
 import { Button, Chip, Dialogs, Note, Skeleton, form, open, Modal, toast } from "./kit";
 import { Logo } from "./logo";
 
-/** [address, name, permission] */
+/** [address, name, permission]. With several permissions, one is enough. */
 const NAV: [string, [string, string, string][]][] = [
   ["", [["/overview", "Overview", "orders:read"]]],
   ["Ship", [["/orders", "Orders", "orders:read"], ["/shipments", "Shipments", "shipments:read"], ["/pickups", "Pickups and manifests", "shipments:read"], ["/couriers", "Compare couriers", "rates:read"], ["/tracking", "Tracking", "tracking:read"], ["/pack", "Pack station", "shipments:write"]]],
@@ -17,7 +17,7 @@ const NAV: [string, [string, string, string][]][] = [
   ["Stock", [["/warehouse", "Warehouse", "inventory:read"], ["/inventory", "Inventory", "inventory:read"]]],
   ["Money", [["/cod", "COD", "finance:read"], ["/finance", "Finance", "finance:read"], ["/invoices", "Invoices", "finance:read"], ["/reconciliation", "Reconciliation", "finance:read"]]],
   ["Improve", [["/automation", "Automation", "automation:read"], ["/reports", "Reports", "analytics:read"], ["/insights", "AI analytics", "analytics:read"]]],
-  ["Set up", [["/integrations", "Integrations", "integrations:read"], ["/webhooks", "Webhooks", "webhooks:read"], ["/imports", "File imports", ""], ["/team", "Team", "admin:read"], ["/permissions", "Permissions", "admin:read"], ["/settings", "Settings", "admin:read"]]],
+  ["Set up", [["/imports", "File imports", ""], ["/team", "Team", "admin:read"], ["/permissions", "Permissions", "admin:read"], ["/settings", "Settings", "admin:read integrations:read webhooks:read"]]],
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -27,13 +27,13 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => setMenu(false), [path]); // eslint-disable-line react-hooks/set-state-in-effect
   if (me.data) setZone(me.data.company.timezone);
   if (!me.data) return <div className="auth">{me.error && me.error.status !== 401 ? <div><Note t="bad">{me.error.message}</Note><p className="under"><Button onClick={me.reload}>Try again</Button> <Button onClick={signOut}>Sign out</Button></p></div> : <div><Skeleton /></div>}</div>;
-  const can = (s: string) => !s || me.data!.scopes.includes(s);
+  const can = (s: string) => !s || s.split(" ").some((x) => me.data!.scopes.includes(x));
   return <MeContext.Provider value={me.data}>
     <div className="shell">
       <nav className={`side ${menu ? "open" : ""}`} aria-label="Main">
         <Logo />
         {NAV.map(([group, items]) => { const l = items.filter((i) => can(i[2])); return l.length > 0 && <section key={group}>{group && <b>{group}</b>}{l.map(([href, name]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{name}</Link>)}</section>; })}
-        {me.data.user.is_platform_admin && <section><b>Platform</b><Link href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Companies</Link></section>}
+        {me.data.user.is_platform_admin && <section><b>Auxoraship</b><Link href="/platform" aria-current={path === "/platform" ? "page" : undefined}>Platform</Link></section>}
       </nav>
       {menu && <div className="shade" onClick={() => setMenu(false)} />}
       <div>

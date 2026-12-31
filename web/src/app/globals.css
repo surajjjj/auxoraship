@@ -111,3 +111,5 @@ progress { width: 100%; height: 8px; accent-color: var(--accent); }
   .top { padding: 8px 14px; } main.page { padding: 16px 14px 60px; } .fields { grid-template-columns: 1fr; } .field.half { grid-column: 1 / -1; } .bar .search, .bar .search input { width: 100%; } .top .who { display: none; } .top .find { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition: none !important; } }
+.group { margin-bottom: 26px; } .group > h2 { margin: 0; } .group > p { margin: 2px 0 10px; } details summary { cursor: pointer; color: var(--muted); font-size: 13px; } .group details { margin-top: 10px; font-size: 13px; } .group details ul { padding-left: 18px; margin: 8px 0; }
+.mine { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; } .mine li { display: flex; justify-content: space-between; gap: 8px; align-items: center; } .mine li > span { min-width: 0; overflow-wrap: anywhere; } .mine small { display: block; }

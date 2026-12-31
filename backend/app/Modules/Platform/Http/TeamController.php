@@ -331,7 +331,7 @@ final class TeamController
     {
         Templates::seed(); // Companies from before SMS and WhatsApp get their texts here.
 
-        return response()->json(['email_connected' => Notifier::emailConnected(), 'sms_connected' => (bool) Notifier::account('sms'), 'whatsapp_connected' => (bool) Notifier::account('whatsapp'), 'data' => NotificationTemplate::orderBy('channel')->orderBy('code')->get()]);
+        return response()->json(['email_connected' => Notifier::account('email') || Notifier::emailConnected(), 'sms_connected' => (bool) Notifier::account('sms'), 'whatsapp_connected' => (bool) Notifier::account('whatsapp'), 'data' => NotificationTemplate::orderBy('channel')->orderBy('code')->get()]);
     }
 
     public function updateTemplate(Request $r, string $id)

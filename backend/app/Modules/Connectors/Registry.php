@@ -13,7 +13,7 @@ final class Registry
 
     public const CHANNELS = [Channels\Shopify::class, Channels\WooCommerce::class, Channels\Magento::class, Channels\BigCommerce::class, Channels\PrestaShop::class, Channels\Wix::class, Channels\AmazonSeller::class, Channels\Flipkart::class, Channels\OpenCart::class];
 
-    public const SERVICES = [Services\Msg91::class, Services\WhatsApp::class, Services\ClearTax::class, Services\Sftp::class];
+    public const SERVICES = [Services\Msg91::class, Services\WhatsApp::class, Services\ClearTax::class, Services\Sftp::class, Services\Smtp::class];
 
     /** @return class-string<CourierAdapter|ChannelAdapter|ServiceAdapter>|null */
     public static function classFor(string $code): ?string

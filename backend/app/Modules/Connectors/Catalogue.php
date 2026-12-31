@@ -47,6 +47,8 @@ final class Catalogue
 
     private const CLEARTAX = 'https://docs.cleartax.in/cleartax-docs/e-invoicing-api/e-invoicing-api-reference';
 
+    private const SMTP = 'https://www.rfc-editor.org/rfc/rfc6409';
+
     private const EKART = 'https://app.elite.ekartlogistics.in/api/docs';
 
     private const FEDEX = 'https://developer.fedex.com/api/en-in/catalog/ship/v1/docs.html';
@@ -93,6 +95,7 @@ final class Catalogue
             'msg91' => ['MSG91 (SMS)', 'service', 'beta', self::MSG91, 'Needs an MSG91 account with a DLT-approved sender ID and templates. Then add each approved text under Settings, Messages.', null, $s(self::MSG91, ['connection_test', 'messages']) + ['message_status' => ['n', null, 'Not built. See the MSG91 panel for delivery reports.']]],
             'whatsapp_cloud' => ['WhatsApp Business', 'service', 'beta', self::WHATSAPP, 'Uses the WhatsApp Cloud API of Meta. Needs a phone number, a permanent token and templates approved by Meta.', null, $s(self::WHATSAPP, ['connection_test', 'messages', 'message_status'])],
             'cleartax' => ['ClearTax e-invoice', 'service', 'beta', self::CLEARTAX, 'Registers GST invoices to businesses and exports. ClearTax gives you the API address and the token; ask for access to the government-format API.', null, $s(self::CLEARTAX, ['irn', 'irn_cancel']) + ['connection_test' => ['p', self::CLEARTAX, 'Asks for an invoice that does not exist, which proves the login.']]],
+            'smtp' => ['Email (your own address)', 'service', 'beta', self::SMTP, 'Buyers get email from your address. Works with Gmail, Zoho, Outlook, Amazon SES and every other mail server with a password.', null, $s(self::SMTP, ['connection_test', 'messages']) + ['message_status' => ['n', null, 'Email gives no delivery report. Refused addresses come back to your mailbox.']]],
             'sftp' => ['SFTP folder', 'service', 'beta', self::SFTP, 'Reads order, product or stock files from a folder on your server every 5 minutes.', null, $s(self::SFTP, ['connection_test', 'files'])],
             'test_courier' => ['Test courier', 'courier', 'live', null, 'For trying the panel. It contacts nobody, moves no parcel and every number starts with TEST.', null, array_fill_keys(['connection_test', 'rates', 'serviceability', 'booking', 'return_booking', 'pickup', 'cancel', 'ndr'], ['m', null, 'Test only.'])],
             'bluedart' => ['Blue Dart', 'courier', 'planned', null, 'The public document shows how to ask for a waybill, but not the answer, the login or COD. Blue Dart sends the rest with the API key.', 'bluedart', $planned],

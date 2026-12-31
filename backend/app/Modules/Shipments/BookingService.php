@@ -96,7 +96,7 @@ final class BookingService
         $sandbox = $account->environment === 'sandbox';
         $actor = Actor::current();
         if ($account->status !== 'active' || ! $svc->is_enabled) {
-            throw Problem::conflict('courier_off', "{$account->label} is not active. Check it under Integrations.");
+            throw Problem::conflict('courier_off', "{$account->label} is not active. Check it in Settings, under API and connections.");
         }
         if ($sandbox && SalesChannel::where('id', $order->sales_channel_id)->value('type') === 'connected') {
             throw Problem::conflict('test_courier_real_order', 'This is a real order from your store. A test courier moves no parcel, so it cannot be used here.');

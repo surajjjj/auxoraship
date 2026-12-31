@@ -87,6 +87,21 @@ final class Vault
         return self::open(base64_decode($data), self::master($kid), 'user|'.$userId);
     }
 
+    /** For things that belong to Auxoraship itself and not to one company. */
+    public static function sealForPlatform(string $purpose, string $plain): string
+    {
+        [$kid, $master] = self::keys()[0];
+
+        return $kid.':'.base64_encode(self::seal($plain, $master, 'platform|'.$purpose));
+    }
+
+    public static function openForPlatform(string $purpose, string $sealed): string
+    {
+        [$kid, $data] = explode(':', $sealed, 2);
+
+        return self::open(base64_decode($data), self::master($kid), 'platform|'.$purpose);
+    }
+
     private static function aad(string $account, string $type): string
     {
         return Tenancy::require()."|$account|$type";
