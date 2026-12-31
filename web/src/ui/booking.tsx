@@ -26,7 +26,7 @@ export function Quotes({ r, value, set }: { r: Row; value?: string; set?: (id: s
     <p className="muted">Actual weight {kg(r.actual_weight_g)}, by size {kg(r.volumetric_weight_g)}{r.zone && `, zone ${r.zone}`}. {r.suggestion && <>Advice: {r.suggestion.why}</>}</p>
     {r.quotes.map((q: Row) => { const ok = q.status === "quoted"; return <label key={q.id} className={`choice ${ok ? "" : "off"}`} style={set ? undefined : { cursor: "default" }}>
       {set ? <input type="radio" name="quote" disabled={!ok} checked={value === q.id} onChange={() => set(q.id)} /> : <span />}
-      <span><b>{q.courier_name}</b> {q.service_name !== q.courier_name && q.service_name} <TestTag on={q.is_test} />{r.suggestion?.quote_id === q.id && <span className="chip ok" style={{ marginLeft: 6 }}>Advised</span>}{q.labels.map((l: string) => <span key={l} className="chip" style={{ marginLeft: 6 }}>{l}</span>)}
+      <span><b>{q.courier_name}</b> {q.service_name !== q.courier_name && q.service_name} <TestTag on={q.is_test} />{r.suggestion?.quote_id === q.id && <span className="chip ok" style={{ marginLeft: 6 }}>Advised</span>}{q.labels.filter((l: string) => l !== "recommended").map((l: string) => <span key={l} className="chip" style={{ marginLeft: 6 }}>{l}</span>)}
         <small>{ok ? <>{q.eta_days ? `${num(q.eta_days)} days` : "Delivery time not given"} · charged for {kg(q.chargeable_weight_g)} · {q.delivery_success_rate === null ? "no delivery history yet" : `${pct(q.delivery_success_rate)} delivered, ${pct(q.rto_rate)} RTO in 90 days`} · {q.source === "rate_card" ? "from your rate card" : "price from the courier"}</> : q.error || "This courier does not serve this route."}</small></span>
       <span className="right">{ok ? <><b>{money(q.total_minor, q.currency)}</b><small className="muted">freight {money(q.freight_minor)}{q.cod_fee_minor ? `, COD ${money(q.cod_fee_minor)}` : ""}{q.surcharge_minor ? `, extra ${money(q.surcharge_minor)}` : ""}, GST {money(q.tax_minor)}</small></> : "–"}</span>
     </label>; })}
@@ -44,10 +44,18 @@ function Choose({ r, busy, back, book }: { r: Row; busy: boolean; back?: () => v
   </div>;
 }
 
-const said = (s: Row) => {
-  if (s.status === "booked") toast(`${s.number} is booked. AWB ${s.awb_numbers.join(", ")}.`);
+/** Bookings run in the background. This waits for the courier's answer and says it, and never says "booked" before that. */
+const said = async (s: Row) => {
+  if (s.status === "booking") toast(`${s.number}: asking the courier…`);
+  for (let i = 0; i < 20 && s.status === "booking"; i++) {
+    await new Promise((r) => setTimeout(r, i < 5 ? 700 : 2000));
+    s = await api(`shipments/${s.id}`).catch(() => s);
+  }
+  changed();
+  if (["booked", "pickup_scheduled"].includes(s.status)) toast(`${s.number} is booked. AWB ${s.awb_numbers.join(", ")}.`);
   else if (s.status === "booking_failed") toast(`${s.number}: ${s.booking_error?.message ?? "the courier refused the booking."}`, "bad");
-  else toast(`${s.number}: the booking is on its way to the courier.`, "warn");
+  else if (s.status === "booking") toast(`${s.number}: the courier has not answered yet. The Shipments page shows the result.`, "warn");
+  else toast(`${s.number}: the courier gave no clear answer. Open the shipment to check it.`, "warn");
 };
 
 function Ship({ order, close, done }: { order: Row; close: () => void; done?: (s: Row) => void }) {

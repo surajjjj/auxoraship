@@ -44,7 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Bell n={me.data.unread} />
           <Account me={me.data} />
         </div>
-        <main className="main"><Suspense fallback={<Skeleton rows={8} />}>{children}</Suspense></main>
+        <main className="page"><Suspense fallback={<Skeleton rows={8} />}>{children}</Suspense></main>
       </div>
     </div>
     <Dialogs />
