@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, api, changed, type Loaded, type Row } from "@/lib/api";
 import { label, tone } from "@/lib/format";
+import { Icon } from "./icons";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Kind = "main" | "plain" | "danger" | "link";
@@ -27,7 +28,24 @@ export const Chip = ({ s, children, t }: { s?: string | null; children?: ReactNo
 export const TestTag = ({ on }: { on?: boolean }) => on ? <span className="chip test" title="Made with the test courier. No real parcel.">TEST</span> : null;
 export const Mono = ({ children }: { children: ReactNode }) => <span className="mono">{children}</span>;
 export const Note = ({ t = "info", children }: { t?: "info" | "warn" | "bad" | "ok"; children: ReactNode }) => <div className={`note ${t}`} role={t === "bad" ? "alert" : undefined}>{children}</div>;
-export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><b>{title}</b>{children && <div>{children}</div>}</div>;
+const first = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((x) => x[0] ?? "").join("").toUpperCase();
+/** Initials on a colour that stays the same for a name. */
+export const Face = ({ name }: { name?: string | null }) => { const n = name || "?"; let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 9973; return <span className={`face t${h % 5}`} aria-hidden>{first(n)}</span>; };
+export const Person = ({ name, children }: { name?: string | null; children?: ReactNode }) => <span className="person"><Face name={name} /><span>{name || "–"}<small>{children}</small></span></span>;
+export const Pay = ({ m }: { m?: string | null }) => <span className={`pay ${m && m !== "prepaid" ? "cod" : ""}`}>{label(m)}</span>;
+
+const LINE: [string, string[]][] = [["Booked", ["booked", "pickup_scheduled"]], ["Picked up", ["picked_up"]], ["On the way", ["in_transit"]], ["Out for delivery", ["out_for_delivery", "ndr"]], ["Delivered", ["delivered"]]];
+const BACK: [string, string[]][] = [["Booked", []], ["Not delivered", ["ndr"]], ["Coming back", ["rto_initiated"]], ["On the way back", ["rto_in_transit"]], ["Back with you", ["rto_delivered"]]];
+/** The stops of a parcel. Statuses without a place on the line, such as cancelled, show nothing. */
+export function Stops({ s }: { s: string }) {
+  const line = s.startsWith("rto") ? BACK : LINE; const at = line.findIndex((x) => x[1].includes(s));
+  if (at < 0) return null;
+  return <ol className="stops" aria-label={label(s)}>{line.map(([name], i) => <li key={name} className={i === at ? "done now" : i < at ? "done" : ""}><span>{i <= at && <Icon n="check" size={14} />}</span>{i === at && s === "ndr" ? "Not delivered" : name}</li>)}</ol>;
+}
+
+/** An open box: nothing in it yet. */
+const EmptyBox = () => <svg width="112" height="84" viewBox="0 0 112 84" aria-hidden><ellipse cx="56" cy="76" rx="44" ry="6" fill="#dfe6e4" /><path d="M22 34 56 46v32L22 64z" fill="#d6a46a" /><path d="M90 34 56 46v32l34-14z" fill="#b98449" /><path d="M22 34 56 24l34 10-34 12z" fill="#7d5226" /><path d="M22 34 8 24l34-11 14 11z" fill="#ecc793" /><path d="M90 34l14-10L70 13 56 24z" fill="#e0b479" /><path d="M29 52l12 4.300v9L29 60.500z" fill="#fff" /></svg>;
+export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => <div className="empty"><EmptyBox /><b>{title}</b>{children && <div>{children}</div>}</div>;
 export const Skeleton = ({ rows = 4 }: { rows?: number }) => <div className="skeleton" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <span key={i} />)}</div>;
 
 export function Head({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, useGet, type Loaded, type Row } from "@/lib/api";
 import { box, day, kg, label, money, time, today } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Act, Button, Card, Chip, Copy, Drawer, Empty, Head, KV, Load, Mono, Note, Tabs, TestTag, form, toast, useUrl, watchJob } from "@/ui/kit";
+import { Act, Button, Card, Chip, Copy, Drawer, Empty, Head, KV, Load, Mono, Note, Stops, Tabs, TestTag, form, toast, useUrl, watchJob } from "@/ui/kit";
 import { DataTable, chipCol, opts } from "@/ui/table";
 import { bookShipment } from "@/ui/booking";
 
@@ -67,6 +67,7 @@ function Actions({ d }: { d: Row }) {
 function Body({ d }: { d: Row }) {
   const me = useMe(); const p = `shipments/${d.id}`; const w = me.can("shipments:write");
   return <>
+    <Stops s={d.status} />
     {d.status === "booking" && <Note>The booking is with the courier. This page updates by itself.</Note>}
     {d.booking_error && d.status === "booking_failed" && <Note t="bad">The courier refused: {d.booking_error.message}</Note>}
     {d.status === "booking_unknown" && <Note t="warn"><p><b>The courier did not give a clear answer.</b> The parcel may or may not be booked, so it is not booked again by itself. This avoids two AWBs and two charges.</p>{w && <p className="actions" style={{ marginTop: 8 }}>

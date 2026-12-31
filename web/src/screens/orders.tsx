@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { api, useGet, type Row } from "@/lib/api";
 import { countries, country, kg, label, money, pct, time } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Act, Button, Card, Chip, Drawer, Empty, Head, KV, Load, Note, TestTag, form, toast, useUrl, watchJob, type Field } from "@/ui/kit";
+import { Act, Button, Card, Chip, Drawer, Empty, Head, KV, Load, Note, Pay, Person, TestTag, form, toast, useUrl, watchJob, type Field } from "@/ui/kit";
 import { DataTable, opts } from "@/ui/table";
 import { shipOrder } from "@/ui/booking";
 import { importFile } from "./imports";
@@ -60,6 +61,8 @@ export function Orders() {
     form({ title: `${name}: ${rows.length} orders`, fields: [field], button: name, submit: (v) => send(v.value) });
   };
   const c = counts.data ?? {};
+  const add = url.get("new") === "1";
+  useEffect(() => { if (!add) return; url.set({ new: null }, true); if (write) newOrder((id) => url.set({ id })); }, [add]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     <Head title="Orders" sub="Orders from every store in one list.">{write && <><Button onClick={() => importFile("orders")}>Import a file</Button><Button kind="main" onClick={() => newOrder((id) => url.set({ id }))}>New order</Button></>}</Head>
     <DataTable screen="orders" endpoint="orders" search="Order number, name or phone" sort="-placed_at" onRow={(r) => url.set({ id: r.id })}
@@ -67,10 +70,10 @@ export function Orders() {
       filters={[{ key: "payment_method", label: "Payment", options: opts("cod prepaid partial_cod") }, { key: "sales_channel_id", label: "Store", options: (ch.data?.data ?? []).map((x: Row) => [x.id, x.name]) }, { key: "warehouse_id", label: "Warehouse", options: warehouses }, { key: "risk", label: "RTO risk", options: opts("high medium low") }, { key: "tag", label: "Tag", type: "text" }, { key: "placed_from", label: "From", type: "date" }, { key: "placed_to", label: "To", type: "date" }]}
       columns={[
         { key: "order_number", label: "Order" }, { key: "placed_at", label: "Placed", get: (r) => time(r.placed_at), sort: "placed_at" }, { key: "status", label: "Status", get: (r) => label(r.status), cell: (r) => <Chip s={r.status}>{r.status === "new" ? "To correct" : undefined}</Chip> },
-        { key: "buyer", label: "Buyer", get: (r) => r.shipping_address?.name, cell: (r) => <>{r.shipping_address?.name}<small>{r.shipping_address?.city} {r.shipping_address?.postal_code} {["invalid", "warning"].includes(r.address_quality) && <Chip s={r.address_quality}>Check address</Chip>}</small></> },
+        { key: "buyer", label: "Buyer", get: (r) => r.shipping_address?.name, cell: (r) => <Person name={r.shipping_address?.name}>{r.shipping_address?.city} {r.shipping_address?.postal_code} {["invalid", "warning"].includes(r.address_quality) && <Chip s={r.address_quality}>Check address</Chip>}</Person> },
         { key: "phone", label: "Phone", get: (r) => r.shipping_address?.phone, off: true }, { key: "pincode", label: "Pincode", get: (r) => r.shipping_address?.postal_code, off: true },
         { key: "items", label: "Products", get: (r) => r.items.map((i: Row) => `${i.quantity} × ${i.name}`).join(", ") }, { key: "total_minor", label: "Total", num: true, get: (r) => r.total_minor / 100, cell: (r) => money(r.total_minor, r.currency), sort: "total" },
-        { key: "payment_method", label: "Payment", get: (r) => label(r.payment_method) }, { key: "cod", label: "To collect", num: true, get: (r) => r.cod_amount_minor / 100, cell: (r) => (r.cod_amount_minor ? money(r.cod_amount_minor) : "–"), off: true },
+        { key: "payment_method", label: "Payment", get: (r) => label(r.payment_method), cell: (r) => <Pay m={r.payment_method} /> }, { key: "cod", label: "To collect", num: true, get: (r) => r.cod_amount_minor / 100, cell: (r) => (r.cod_amount_minor ? money(r.cod_amount_minor) : "–"), off: true },
         { key: "channel_name", label: "Store" }, { key: "tags", label: "Tags", get: (r) => r.tags.join(", "), off: true }, { key: "shipment", label: "Shipment", get: (r) => r.shipment?.number, cell: (r) => r.shipment ? <><Link href={`/shipments?id=${r.shipment.id}`}>{r.shipment.number}</Link><small>{label(r.shipment.status)}</small></> : "–" },
         { key: "ship", label: "", get: () => "", cell: (r) => r.status === "ready" && me.can("shipments:write") ? <Button small onClick={() => shipOrder(r, (s) => location.pathname === "/orders" && s && undefined)}>Ship</Button> : null },
       ]}

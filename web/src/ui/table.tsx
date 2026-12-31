@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, qs, useGet, type Page, type Row } from "@/lib/api";
 import { Button, Chip, Empty, Note, Skeleton, form, toast, useUrl, type Option } from "./kit";
+import { Icon } from "./icons";
 import { label } from "@/lib/format";
 
 export type Column = { key: string; label: string; get?: (r: Row) => string | number | null | undefined; cell?: (r: Row) => ReactNode; sort?: string; num?: boolean; off?: boolean };
@@ -74,12 +75,12 @@ export function DataTable({ screen, endpoint, columns, filters = [], search, fix
       {filtered && <Button kind="link" onClick={() => url.set(Object.fromEntries(keys.map((k) => [k, null])))}>Clear</Button>}
       <span className="grow" />
       {tools}
-      <details className="menu"><summary className="btn plain">View</summary><div>
+      <details className="menu"><summary className="btn plain"><Icon n="view" size={16} />View</summary><div>
         {views && <>{saved.data?.data.map((v) => <div key={v.id} className="menu-row"><button onClick={() => { url.set({ ...Object.fromEntries(keys.map((k) => [k, null])), ...v.definition.params, sort: v.definition.sort }); if (v.definition.hidden) setCols(v.definition.hidden); }}>{v.name}{v.is_shared ? " (team)" : ""}</button><button aria-label={`Delete ${v.name}`} onClick={() => api(`views/${v.id}`, "DELETE").catch((e) => toast(e.message, "bad"))}>×</button></div>)}
           <button onClick={() => form({ title: "Save this view", fields: [{ name: "name", label: "Name", required: true }, { name: "is_shared", label: "Show it to the whole team", type: "check" }], submit: (d) => api("views", "POST", { ...d, screen, definition: { params: Object.fromEntries(keys.filter((k) => now[k]).map((k) => [k, now[k]])), sort, hidden } }), done: "The view is saved" })}>Save filters and columns…</button><hr /></>}
         <b>Columns</b>{columns.map((c) => <label key={c.key}><input type="checkbox" checked={!hidden.includes(c.key)} onChange={(e) => setCols(e.target.checked ? hidden.filter((h) => h !== c.key) : [...hidden, c.key])} />{c.label}</label>)}
       </div></details>
-      <Button busy={exporting} onClick={download}>Export CSV</Button>
+      <Button busy={exporting} onClick={download}>{!exporting && <Icon n="download" size={16} />}Export CSV</Button>
     </div>
     {picked.size > 0 && <div className="bulk"><b>{picked.size} chosen</b>{bulk.map((b) => <Button key={b.label} small kind={b.danger ? "danger" : "plain"} onClick={() => b.run([...picked.keys()], [...picked.values()])}>{b.label}</Button>)}<Button kind="link" onClick={() => setPicked(new Map())}>Clear</Button></div>}
     {got.error && <Note t="bad">{got.error.message} <Button kind="link" onClick={got.reload}>Try again</Button></Note>}
@@ -98,7 +99,7 @@ export function DataTable({ screen, endpoint, columns, filters = [], search, fix
 
 function Search({ value, placeholder, onChange }: { value: string; placeholder: string; onChange: (v: string) => void }) {
   const [t, set] = useState(value);
-  return <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); onChange(t.trim()); }}><input type="search" aria-label={placeholder} placeholder={placeholder} value={t} onChange={(e) => { set(e.target.value); if (!e.target.value) onChange(""); }} onBlur={() => t.trim() !== value && onChange(t.trim())} /></form>;
+  return <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); onChange(t.trim()); }}><Icon n="search" /><input type="search" aria-label={placeholder} placeholder={placeholder} value={t} onChange={(e) => { set(e.target.value); if (!e.target.value) onChange(""); }} onBlur={() => t.trim() !== value && onChange(t.trim())} /></form>;
 }
 export const chipCol = (key = "status", name = "Status"): Column => ({ key, label: name, get: (r) => label(r[key]), cell: (r) => <Chip s={r[key]} /> });
 export const opts = (s: string): Option[] => s.split(" ").map((k) => [k, label(k)]);
