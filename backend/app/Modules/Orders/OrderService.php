@@ -22,6 +22,12 @@ final class OrderService
         if (in_array($o->status, ['on_hold', 'cancelled'], true)) {
             return;
         }
+        if ($o->store_shipment) {
+            $state = $o->store_shipment['state'];
+            $o->update(['status' => in_array($state, ['delivered', 'returned'], true) ? 'completed' : 'processing', 'fulfillment_status' => ['waiting' => 'unfulfilled', 'returned' => 'returned'][$state] ?? 'fulfilled']);
+
+            return;
+        }
         $items = $o->orderItems()->get();
         $open = $items->sum(fn ($i) => $i->quantity - $i->cancelled_quantity - $i->fulfilled_quantity);
         $sent = $items->sum('fulfilled_quantity');

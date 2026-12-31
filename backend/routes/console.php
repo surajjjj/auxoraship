@@ -4,8 +4,10 @@ use App\Models\ImportJob;
 use App\Models\ReportExport;
 use App\Models\User;
 use App\Modules\Connectors\Catalogue;
+use App\Modules\Connectors\Custom\OwnStore;
 use App\Modules\Connectors\PlatformApps;
 use App\Modules\Connectors\Vault;
+use App\Modules\Orders\ChannelSync;
 use App\Modules\Platform\Housekeeping;
 use App\Modules\Platform\Monitor;
 use App\Modules\Platform\TenantSetup;
@@ -97,6 +99,30 @@ Artisan::command('auxoraship:company {name} {email} {--person=Owner} {--staff}',
     $this->info('The company is ready. Choose the password of '.$email.' here within one hour:');
     $this->line(rtrim(config('auxoraship.panel_url'), '/')."/reset?token=$token&email=".urlencode($email));
 })->purpose('Make a company and its owner while sign-up is closed');
+
+Artisan::command('auxoraship:own-store {company} {label} {url} {--since=}', function () {
+    // The key comes in on standard input, so it is never in the list of processes or in the shell history.
+    $key = trim((string) fgets(STDIN));
+    $t = DB::connection('owner')->table('tenants')->where('name', $this->argument('company'))->get();
+    if ($t->count() !== 1 || strlen($key) < 32) {
+        $this->error($t->count() !== 1 ? 'No single company has this name.' : 'Send the key of the store on standard input.');
+
+        return 1;
+    }
+
+    return Tenancy::run($t[0]->id, function () use ($key) {
+        $a = OwnStore::connect($this->argument('label'), $this->argument('url'), $key, $this->option('since'));
+        $this->info("{$a->label}: {$a->status}".($a->last_error ? ". {$a->last_error}" : ''));
+        if ($a->status !== 'active') {
+            return 1;
+        }
+        $this->info(OwnStore::products($a).' products are ready.');
+        $r = ChannelSync::pull($a, 'manual');
+        $this->info("Orders read: {$r->read_count}, new or changed: {$r->changed_count}, not taken: {$r->error_count}. {$r->error}");
+
+        return 0;
+    });
+})->purpose('Connect a shop of your own that offers orders in our own format, see docs/connectors.md');
 
 Artisan::command('auxoraship:platform-admin {email} {--remove}', function () {
     $u = User::whereRaw('lower(email) = ?', [strtolower($this->argument('email'))])->first();

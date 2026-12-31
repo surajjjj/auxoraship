@@ -68,7 +68,7 @@ final class Stock
     /** Holds stock for an order. SKUs that were never counted are left alone, so sellers without inventory are not blocked. */
     public static function reserve(Order $o): void
     {
-        if (! $o->warehouse_id || in_array($o->status, ['cancelled'], true)) {
+        if (! $o->warehouse_id || $o->store_shipment || in_array($o->status, ['cancelled'], true)) {
             return;
         }
         foreach ($o->orderItems()->whereNotNull('sku_id')->get() as $i) {

@@ -4560,6 +4560,25 @@ components:
           - string
           - 'null'
           description: GSTIN of a business buyer. It goes on the invoice and makes an e-invoice necessary.
+        store_shipment:
+          type:
+          - object
+          - 'null'
+          description: Set it while the store ships this order itself. The order and its delivery status show in Auxoraship, and no courier can be booked for it. Send null to hand the order over.
+          properties:
+            state:
+              type: string
+              enum: [waiting, shipped, out, delivered, returning, returned]
+            by:
+              type: string
+            courier:
+              type: string
+            awb:
+              type: string
+            url:
+              type: string
+            note:
+              type: string
         customs:
           type:
           - object
