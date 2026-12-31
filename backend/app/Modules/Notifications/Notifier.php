@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Modules\Notifications;
+
+use App\Models\Customer;
+use App\Models\Membership;
+use App\Models\MembershipRole;
+use App\Models\Notification;
+use App\Models\NotificationTemplate;
+use App\Models\OutboxEvent;
+use App\Models\Role;
+use App\Models\Shipment;
+use App\Models\Tenant;
+use App\Modules\Tracking\Tracker;
+use App\Support\Settings;
+use App\Support\Tenancy;
+
+final class Notifier
+{
+    /** Events that people in the company hear about: event => [title, screen, roles]. */
+    private const TEAM = [
+        'shipment.booking_failed' => ['Booking failed for {{number}}', '/shipments?id={{shipment_id}}', ['owner', 'admin', 'operations']],
+        'shipment.booking_unknown' => ['The courier did not confirm {{number}}. Check before you book again.', '/shipments?id={{shipment_id}}', ['owner', 'admin', 'operations']],
+        'integration.error' => ['{{label}} stopped working', '/integrations?id={{integration_id}}', ['owner', 'admin']],
+        'pickup.failed' => ['A pickup request was refused', '/pickups', ['owner', 'admin', 'operations', 'warehouse']],
+        'inventory.low_stock' => ['{{sku}} is running low: {{available}} left', '/inventory', ['owner', 'admin', 'warehouse']],
+        'weight_discrepancy.opened' => ['Courier charged more weight for {{awb}}', '/finance?tab=weight', ['owner', 'admin', 'finance']],
+        'reconciliation.mismatch_found' => ['Reconciliation found {{count}} differences', '/reconciliation', ['owner', 'admin', 'finance']],
+        'automation.run_failed' => ['Automation "{{rule}}" failed', '/automation', ['owner', 'admin']],
+        'wallet.low_balance' => ['{{label}} wallet is low', '/finance', ['owner', 'admin', 'finance']],
+    ];
+
+    private const BUYER = ['tracking.out_for_delivery' => 'out_for_delivery', 'tracking.delivered' => 'delivered', 'ndr.opened' => 'ndr'];
+
+    public static function onEvent(OutboxEvent $e): void
+    {
+        if (isset(self::TEAM[$e->event_type])) {
+            [$title, $link, $roles] = self::TEAM[$e->event_type];
+            self::team($roles, Templates::fill($title, $e->payload), Templates::fill($link, $e->payload), $e->payload['error'] ?? null);
+        }
+        $code = self::BUYER[$e->event_type] ?? null;
+        if ($code && Settings::get("notify_buyer.$code") && ($s = Shipment::find($e->payload['shipment_id'] ?? null)) && ! $s->is_test) {
+            self::buyer($s, $code, ['reason' => str_replace('_', ' ', $e->payload['reason'] ?? '')]);
+        }
+    }
+
+    public static function team(array $roles, string $title, string $link, ?string $body = null): void
+    {
+        $members = Membership::where('status', 'active')->whereIn('id', MembershipRole::whereIn('role_id', Role::whereIn('code', $roles)->select('id'))->select('membership_id'))->pluck('user_id');
+        foreach ($members as $u) {
+            Notification::create(['user_id' => $u, 'channel' => 'in_app', 'purpose' => 'service', 'status' => 'sent', 'title' => $title, 'link' => $link, 'body' => $body ? mb_substr($body, 0, 500) : null]);
+        }
+    }
+
+    public static function emailConnected(): bool
+    {
+        return ! in_array(config('mail.default'), ['log', 'array', null], true);
+    }
+
+    public static function buyer(Shipment $s, string $code, array $extra = [], string $channel = 'email'): Notification
+    {
+        $order = $s->order()->with('orderAddresses')->first();
+        $customer = $order->customer_id ? Customer::find($order->customer_id) : null;
+        $t = NotificationTemplate::where('code', $code)->where('channel', $channel)->first();
+        $address = $order->orderAddresses->firstWhere('type', 'shipping');
+        $data = $extra + ['order_number' => $order->order_number, 'name' => $address?->name, 'brand' => Tenant::find(Tenancy::require())->name, 'courier' => $s->courierService?->name, 'tracking_url' => Tracker::publicUrl($s),
+            'cod_line' => $s->cod_amount_minor ? 'Please keep '.number_format($s->cod_amount_minor / 100, 2).' '.$s->currency.' ready.' : ''];
+        $problem = match (true) {
+            $channel === 'sms', $channel === 'whatsapp' => strtoupper($channel).' is not connected on this server.',
+            ! self::emailConnected() => 'Email is not connected on this server.',
+            ! $customer?->email => 'The buyer has no email address.',
+            ! $t || $t->status !== 'approved' => 'There is no approved template.',
+            default => null,
+        };
+        $n = Notification::create(['template_id' => $t?->id, 'customer_id' => $customer?->id, 'shipment_id' => $s->id, 'channel' => $channel, 'purpose' => 'transactional', 'status' => $problem ? 'suppressed' : 'queued', 'error' => $problem,
+            'recipient' => $customer?->email, 'title' => $t ? Templates::fill($t->subject, $data) : $code, 'body' => $t ? Templates::fill($t->body, $data) : null]);
+        if (! $problem) {
+            SendEmail::dispatch($n->id);
+        }
+
+        return $n;
+    }
+}
