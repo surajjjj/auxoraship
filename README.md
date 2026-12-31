@@ -17,6 +17,7 @@ Shipping platform for Indian sellers: many stores, many couriers, one panel. Man
 - Use the panel (Hindi): [docs/panel-guide-hi.md](docs/panel-guide-hi.md)
 - Use the API and webhooks: [docs/api.md](docs/api.md), [docs/openapi.yaml](docs/openapi.yaml)
 - Connect stores and couriers, or write a new connector: [docs/connectors.md](docs/connectors.md)
+- Look of the panel, pictures and film: [docs/design.md](docs/design.md)
 - Watch, back up, change keys: [docs/operate.md](docs/operate.md)
 
 **Rules the code keeps**
