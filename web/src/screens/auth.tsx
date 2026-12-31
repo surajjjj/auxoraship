@@ -85,3 +85,17 @@ export function PublicTrack() {
     {(d.support?.support_email || d.support?.support_phone) && <p className="under">Need help? {d.support.support_phone} {d.support.support_email}</p>}
   </>}</Load></div>;
 }
+
+/** Another company's app asks to use this company's data. */
+export function Consent() {
+  const q = useSearchParams(); const p = q.toString();
+  const me = useGet("me"); const c = useGet(me.data ? `oauth/consent?${p}` : null); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const here = encodeURIComponent(`/oauth/authorize?${p}`);
+  if (me.error) return <Box title="Sign in first" sub="An app asks for access to your company."><a className="btn main" href={`/login?next=${here}`}>Sign in</a></Box>;
+  const say = async (allow: boolean) => { setBusy(true); setErr(""); try { const r = await api("oauth/consent", "POST", { ...Object.fromEntries(q), allow }); location.assign(r.redirect_to); } catch (e) { setErr((e as Error).message); setBusy(false); } };
+  return <Box title="Allow this app?" under={<a href={`/companies?next=${here}`}>Use another company</a>}><Load of={c}>{(d) => <div className="rows">
+    <p><b>{d.app.name}</b> by {d.app.company} wants to use the data of <b>{me.data?.company?.name}</b>. {d.app.environment === "sandbox" && <Chip t="warn">Test</Chip>}</p>{err && <Note t="bad">{err}</Note>}
+    <ul className="steps">{d.scopes.map((s: Row) => <li key={s.code} className={s.you_have_it ? "done" : ""}><span>{s.you_have_it ? "✓" : "!"}</span><span>{s.text}{!s.you_have_it && <><br /><small className="bad-text">You do not have this right yourself, so you cannot give it.</small></>}</span></li>)}</ul>
+    <p className="muted">After this you go back to {d.app.returns_to}. You can take the access back under Settings, Connected apps.</p>
+    <div className="form-foot"><Button disabled={busy} onClick={() => say(false)}>No</Button><Button kind="main" busy={busy} disabled={d.scopes.some((s: Row) => !s.you_have_it)} onClick={() => say(true)}>Allow</Button></div></div>}</Load></Box>;
+}

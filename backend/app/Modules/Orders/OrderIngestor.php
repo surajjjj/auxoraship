@@ -28,7 +28,7 @@ final class OrderIngestor
         'external_order_id' => 'required|string|max:190', 'order_number' => 'nullable|string|max:100', 'placed_at' => 'required|date', 'currency' => 'required|string|size:3',
         'payment_method' => 'required|in:prepaid,cod,partial_cod', 'payment_status' => 'nullable|in:pending,paid,partially_paid,refunded',
         'subtotal_minor' => 'nullable|integer|min:0', 'discount_minor' => 'nullable|integer|min:0', 'shipping_minor' => 'nullable|integer|min:0', 'tax_minor' => 'nullable|integer|min:0',
-        'total_minor' => 'required|integer|min:0|max:100000000000', 'cod_amount_minor' => 'nullable|integer|min:0', 'warehouse_id' => 'nullable|uuid', 'tags' => 'nullable|array|max:50', 'tags.*' => 'string|max:60', 'notes' => 'nullable|string|max:2000', 'buyer_gstin' => ['nullable', 'string', 'regex:'.self::GSTIN],
+        'total_minor' => 'required|integer|min:0|max:100000000000', 'cod_amount_minor' => 'nullable|integer|min:0', 'warehouse_id' => 'nullable|uuid', 'tags' => 'nullable|array|max:50', 'tags.*' => 'string|max:60', 'notes' => 'nullable|string|max:2000', 'customs' => 'nullable|array:purpose,terms,description', 'customs.purpose' => 'nullable|in:sale,gift,sample,return,repair', 'customs.terms' => 'nullable|in:DAP,DDP', 'customs.description' => 'nullable|string|max:100', 'buyer_gstin' => ['nullable', 'string', 'regex:'.self::GSTIN],
         'shipping_address' => 'required|array', 'shipping_address.name' => 'required|string|max:200', 'shipping_address.phone' => 'nullable|string|max:30', 'shipping_address.email' => 'nullable|string|max:190', 'shipping_address.line1' => 'required|string|max:500', 'shipping_address.line2' => 'nullable|string|max:500',
         'shipping_address.landmark' => 'nullable|string|max:200', 'shipping_address.city' => 'nullable|string|max:120', 'shipping_address.state' => 'nullable|string|max:120', 'shipping_address.postal_code' => 'nullable|string|max:20', 'shipping_address.country' => 'required|string|size:2',
         'billing_address' => 'nullable|array', 'billing_address.name' => 'required_with:billing_address|string|max:200', 'billing_address.line1' => 'required_with:billing_address|string|max:500', 'billing_address.country' => 'required_with:billing_address|string|size:2',
@@ -66,7 +66,7 @@ final class OrderIngestor
 
             if (! $order) {
                 $order = Order::create($money + ['sales_channel_id' => $channel->id, 'customer_id' => $customer?->id, 'external_order_id' => $o['external_order_id'], 'order_number' => $o['order_number'] ?? $o['external_order_id'], 'currency' => strtoupper($o['currency']),
-                    'placed_at' => $o['placed_at'], 'tags' => $o['tags'] ?? [], 'notes' => $o['notes'] ?? null, 'buyer_gstin' => $o['buyer_gstin'] ?? null, 'warehouse_id' => $o['warehouse_id'] ?? null, 'status' => 'new']);
+                    'placed_at' => $o['placed_at'], 'tags' => $o['tags'] ?? [], 'notes' => $o['notes'] ?? null, 'buyer_gstin' => $o['buyer_gstin'] ?? null, 'customs' => $o['customs'] ?? null, 'warehouse_id' => $o['warehouse_id'] ?? null, 'status' => 'new']);
                 self::address($order, 'shipping', $o['shipping_address']);
                 self::address($order, 'billing', $o['billing_address'] ?? $o['shipping_address']);
                 self::items($order, $channel, $o['items']);

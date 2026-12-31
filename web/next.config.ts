@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   // The panel and the API share one origin, so the session cookie never leaves it.
   // In production the web server in front (deploy/Caddyfile) sends these paths straight to Laravel.
   async rewrites() {
-    return ["panel", "public", "files", "v1", "hooks"].map((p) => ({ source: `/${p}/:path*`, destination: `${api}/${p}/:path*` }));
+    return [{ source: "/oauth/:step(token|revoke)", destination: `${api}/oauth/:step` }, ...["panel", "public", "files", "v1", "hooks"].map((p) => ({ source: `/${p}/:path*`, destination: `${api}/${p}/:path*` }))];
   },
   async headers() {
     return [{

@@ -22,7 +22,7 @@ export const late = (v: V) => !!v && parse(String(v)).getTime() < Date.now();
 
 type Tone = "ok" | "warn" | "bad" | "mute" | "info";
 const TONES: Record<Tone, string> = {
-  ok: "delivered completed active matched processed accepted won paid succeeded supported confirmed received restocked fulfilled closed approved resolved published live explained handed_over ready quoted passed match",
+  ok: "delivered completed active matched processed accepted won paid succeeded supported confirmed received restocked fulfilled closed approved resolved published live explained handed_over ready quoted passed match registered read",
   warn: "on_hold ndr booking_unknown retrying pending awaiting_customer partly_matched partly_failed partial partly_accepted short excess mismatch low_stock cancel_requested rto_initiated rto_in_transit requested open disputed warning medium waiting missed beta manual trial past_due unmatched duplicate",
   bad: "booking_failed failed error rejected lost damaged dead rto_delivered invalid not_serviceable suspended revoked converted_to_rto high unknown not_available missing",
   info: "new booked booking processing picked_up in_transit out_for_delivery pickup_scheduled running queued sent pickup_booked submitted imported matching assigned inspected action_sent validating importing delivering verified",
@@ -33,6 +33,11 @@ export const tone = (s: V): Tone => tones.get(String(s)) ?? "mute";
 const NAMES: Record<string, string> = {
   ndr: "Not delivered (NDR)", booking_unknown: "Booking not confirmed", rto_initiated: "Coming back (RTO)", rto_in_transit: "RTO on the way", rto_delivered: "RTO received", cancel_requested: "Cancel asked",
   beta: "Ready, needs your key", planned: "Not available yet", cod: "COD", prepaid: "Prepaid", partial_cod: "Part COD", converted_to_rto: "Became RTO", unverified: "Not verified", supported: "Works", partial: "Partly", manual: "By hand", not_available: "Not available",
-  cod_fraud: "COD fraud signals", rto_risk: "RTO risk", address_anomaly: "Address problem", cost_anomaly: "Cost problem", delay: "Delay", courier_recommendation: "Courier advice", live: "Live", unsupported: "Courier cannot do this",
+  cod_fraud: "COD fraud signals", rto_risk: "RTO risk", address_anomaly: "Address problem", cost_anomaly: "Cost problem", delay: "Delay", courier_recommendation: "Courier advice", live: "Live", unsupported: "Courier cannot do this", irn: "IRN", customs: "Customs invoice", INT: "Abroad", sms: "SMS", whatsapp: "WhatsApp",
 };
 export const label = (s: V) => NAMES[String(s)] ?? words(s);
+
+const CODES = "AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GI GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KM KN KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NZ OM PA PE PG PH PK PL PT PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TC TD TG TH TJ TL TM TN TO TR TT TW TZ UA UG US UY UZ VA VC VE VG VN VU WS YE ZA ZM ZW".split(" ");
+const names = new Intl.DisplayNames(["en"], { type: "region" });
+export const country = (c: V) => { try { return c ? names.of(String(c)) ?? String(c) : ""; } catch { return String(c); } };
+export const countries = CODES.map((c) => [c, country(c)] as [string, string]).sort((a, b) => a[0] === "IN" ? -1 : b[0] === "IN" ? 1 : a[1].localeCompare(b[1]));

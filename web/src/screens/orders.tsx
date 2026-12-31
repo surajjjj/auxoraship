@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { api, useGet, type Row } from "@/lib/api";
-import { kg, label, money, pct, time } from "@/lib/format";
+import { countries, country, kg, label, money, pct, time } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { Act, Button, Card, Chip, Drawer, Empty, Head, KV, Load, Note, TestTag, form, toast, useUrl, watchJob, type Field } from "@/ui/kit";
 import { DataTable, opts } from "@/ui/table";
@@ -13,8 +13,12 @@ const STATES = "Andaman and Nicobar Islands,Andhra Pradesh,Arunachal Pradesh,Ass
 export const stateOptions = STATES.map((s) => [s, s] as [string, string]);
 export const addressFields = (p: string): Field[] => [
   { name: `${p}name`, label: "Name", required: true, half: true }, { name: `${p}phone`, label: "Phone", half: true }, { name: `${p}line1`, label: "House, street and area", required: true }, { name: `${p}line2`, label: "Address line 2", half: true }, { name: `${p}landmark`, label: "Landmark", half: true },
-  { name: `${p}postal_code`, label: "Pincode", required: true, half: true }, { name: `${p}city`, label: "City", half: true }, { name: `${p}state`, label: "State", type: "select", options: stateOptions, half: true },
+  { name: `${p}postal_code`, label: "Pincode or postal code", required: true, half: true }, { name: `${p}city`, label: "City", half: true }, { name: `${p}state`, label: "State", type: "select", options: stateOptions, half: true, show: (v) => (v[`${p}country`] ?? "IN") === "IN" }, { name: `${p}state`, label: "State or region", half: true, show: (v) => (v[`${p}country`] ?? "IN") !== "IN" },
+  { name: `${p}country`, label: "Country", type: "select", options: countries, required: true, half: true },
 ];
+
+const far = (v: Row) => (v["shipping_address.country"] ?? "IN") !== "IN";
+const ABROAD: Field[] = [{ name: "customs.purpose", label: "Reason for export", type: "select", placeholder: "Sale", options: opts("sale gift sample return repair"), half: true, show: far }, { name: "customs.terms", label: "Who pays import duty", type: "select", placeholder: "As in Settings", options: [["DAP", "The buyer (DAP)"], ["DDP", "We pay (DDP)"]], half: true, show: far }, { name: "customs.description", label: "What is inside, for customs", show: far }];
 
 type Item = { sku: string; name: string; quantity: number; price: string };
 const Items = ({ value, set, skus }: { value: Item[]; set: (v: Item[]) => void; skus: Row[] }) => <div className="rows">
@@ -30,15 +34,15 @@ async function newOrder(done: (id: string) => void) {
   const p = await api("products?limit=200").catch(() => ({ data: [] }));
   const skus = p.data.flatMap((x: Row) => x.skus.map((s: Row) => ({ ...s, product: x.name })));
   form({
-    title: "New order", wide: true, button: "Save order", initial: { payment_method: "prepaid", items: [{ sku: "", name: "", quantity: 1, price: "" }] },
+    title: "New order", wide: true, button: "Save order", initial: { payment_method: "prepaid", shipping_address: { country: "IN" }, items: [{ sku: "", name: "", quantity: 1, price: "" }] },
     fields: [{ name: "order_number", label: "Order number", required: true, half: true }, { name: "payment_method", label: "Payment", type: "select", options: opts("prepaid cod partial_cod"), required: true, half: true }, { name: "t1", type: "title", label: "Deliver to" }, ...addressFields("shipping_address."), { name: "t2", type: "title", label: "Products" },
-      { name: "items", type: "custom", render: (v, set) => <Items value={v} set={set} skus={skus} /> }, { name: "shipping_minor", label: "Shipping charged to the buyer", type: "money", half: true }, { name: "discount_minor", label: "Discount", type: "money", half: true }, { name: "cod_amount_minor", label: "Cash to collect", type: "money", half: true, required: true, show: (v) => v.payment_method === "partial_cod" }, { name: "notes", label: "Note", type: "area" }],
+      { name: "items", type: "custom", render: (v, set) => <Items value={v} set={set} skus={skus} /> }, { name: "shipping_minor", label: "Shipping charged to the buyer", type: "money", half: true }, { name: "discount_minor", label: "Discount", type: "money", half: true }, { name: "cod_amount_minor", label: "Cash to collect", type: "money", half: true, required: true, show: (v) => v.payment_method === "partial_cod" }, { name: "buyer_gstin", label: "GSTIN of the buyer", half: true, help: "Only when a business buys" }, { name: "notes", label: "Note", type: "area" }],
     submit: async (v) => {
       const items = (v.items as Item[]).filter((i) => i.name.trim() || i.sku.trim());
       if (!items.length || items.some((i) => !i.name.trim() || !(i.quantity > 0) || i.price === "")) throw new Error("Give each product a name, pieces and a price.");
       const lines = items.map((i, n) => ({ external_item_id: String(n + 1), sku: i.sku.trim() || null, name: i.name.trim(), quantity: i.quantity, unit_price_minor: Math.round(Number(i.price) * 100) }));
       const sub = lines.reduce((a, i) => a + i.quantity * i.unit_price_minor, 0);
-      return api("orders", "POST", { ...v, items: lines, external_order_id: v.order_number, placed_at: new Date().toISOString(), currency: "INR", subtotal_minor: sub, total_minor: Math.max(0, sub + (v.shipping_minor ?? 0) - (v.discount_minor ?? 0)), shipping_address: { ...v.shipping_address, country: "IN" } });
+      return api("orders", "POST", { ...v, items: lines, external_order_id: v.order_number, placed_at: new Date().toISOString(), currency: "INR", subtotal_minor: sub, total_minor: Math.max(0, sub + (v.shipping_minor ?? 0) - (v.discount_minor ?? 0)), shipping_address: v.shipping_address });
     }, done: (o) => { toast(`Order ${o.order_number} is saved`); done(o.id); },
   });
 }
@@ -85,7 +89,7 @@ function Order({ id, close }: { id: string; close: () => void }) {
   const reason = (title: string, path: string, danger?: string) => form({ title, intro: danger, fields: [{ name: "reason", label: "Reason", required: true }], button: title, submit: (v) => api(`orders/${id}/${path}`, "POST", v), done: "Saved" });
   return <Drawer title={d ? <>Order {d.order_number} <Chip s={d.status}>{d.status === "new" ? "To correct" : undefined}</Chip></> : "Order"} onClose={close} actions={d && <>
     {me.can("shipments:write") && ["ready", "processing"].includes(d.status) && d.fulfillment_status !== "fulfilled" && <Button kind="main" onClick={() => shipOrder(d)}>Ship</Button>}
-    {write && open_ && <Button onClick={() => form({ title: "Edit order", wide: true, initial: d, fields: [...addressFields("shipping_address."), { name: "cod_amount_minor", label: "Cash to collect", type: "money", half: true, show: () => d.payment_method !== "prepaid" }, { name: "tags", label: "Tags", type: "list", help: "One on each line" }, { name: "notes", label: "Note", type: "area" }], submit: (v) => { if (d.payment_method === "prepaid") delete v.cod_amount_minor; v.shipping_address.country = d.shipping_address.country; return api(`orders/${id}`, "PATCH", v); }, done: "The order is saved" })}>Edit</Button>}
+    {write && open_ && <Button onClick={() => form({ title: "Edit order", wide: true, initial: d, fields: [...addressFields("shipping_address."), { name: "cod_amount_minor", label: "Cash to collect", type: "money", half: true, show: () => d.payment_method !== "prepaid" }, { name: "buyer_gstin", label: "GSTIN of the buyer", half: true, help: "Only when a business buys" }, ...ABROAD, { name: "tags", label: "Tags", type: "list", help: "One on each line" }, { name: "notes", label: "Note", type: "area" }], submit: (v) => { if (d.payment_method === "prepaid") delete v.cod_amount_minor; return api(`orders/${id}`, "PATCH", v); }, done: "The order is saved" })}>Edit</Button>}
     {write && open_ && (d.status === "on_hold" ? <Act run={() => api(`orders/${id}/release`, "POST", {})} done="The order is released">Release</Act> : <Button onClick={() => reason("Hold the order", "hold")}>Hold</Button>)}
     {me.can("finance:write") && d.status !== "cancelled" && <Act run={async () => { const i = await api(`orders/${id}/invoice`, "POST", {}); if (i.document?.url) window.open(i.document.url, "_blank", "noopener"); }} done="The invoice is ready">GST invoice</Act>}
     {me.can("returns:write") && ["fulfilled", "partial"].includes(d.fulfillment_status) && <Button onClick={() => newReturn(d)}>Return</Button>}
@@ -93,9 +97,9 @@ function Order({ id, close }: { id: string; close: () => void }) {
   </>}>
     <Load of={o}>{(d) => <>
       {d.address_issues?.map((x: Row | string, i: number) => <Note key={i} t="warn">{typeof x === "string" ? x : x.message}</Note>)}
-      <Card title="Deliver to"><p>{d.shipping_address.name}, {d.shipping_address.phone ?? "no phone"}<br />{[d.shipping_address.line1, d.shipping_address.line2, d.shipping_address.landmark].filter(Boolean).join(", ")}<br />{d.shipping_address.city}, {d.shipping_address.state} {d.shipping_address.postal_code}</p></Card>
+      <Card title="Deliver to"><p>{d.shipping_address.name}, {d.shipping_address.phone ?? "no phone"}<br />{[d.shipping_address.line1, d.shipping_address.line2, d.shipping_address.landmark].filter(Boolean).join(", ")}<br />{d.shipping_address.city}, {d.shipping_address.state} {d.shipping_address.postal_code}{d.shipping_address.country !== "IN" && <><br /><b>{country(d.shipping_address.country)}</b></>}</p></Card>
       <Card title="Products"><table className="mini"><thead><tr><th>Product</th><th className="num">Pieces</th><th className="num">Price</th><th className="num">Total</th></tr></thead><tbody>{d.items.map((i: Row) => <tr key={i.id}><td>{i.name}<small>{i.sku ?? "No SKU"} · {i.weight_g ? kg(i.weight_g) : "weight not known"}{i.returned_quantity ? ` · ${i.returned_quantity} returned` : ""}</small></td><td className="num">{i.quantity}</td><td className="num">{money(i.unit_price_minor)}</td><td className="num">{money(i.total_minor)}</td></tr>)}</tbody></table>
-        <KV items={[["Shipping", money(d.shipping_minor)], ["Discount", money(d.discount_minor)], ["Total", <b key="t">{money(d.total_minor, d.currency)}</b>], ["Payment", `${label(d.payment_method)}, ${label(d.payment_status).toLowerCase()}`], ["Cash to collect", d.cod_amount_minor ? money(d.cod_amount_minor) : undefined], ["Store", d.channel_name], ["Placed", time(d.placed_at)], ["Tags", d.tags.join(", ") || undefined], ["Note", d.notes || undefined]]} /></Card>
+        <KV items={[["Shipping", money(d.shipping_minor)], ["Discount", money(d.discount_minor)], ["Total", <b key="t">{money(d.total_minor, d.currency)}</b>], ["Payment", `${label(d.payment_method)}, ${label(d.payment_status).toLowerCase()}`], ["Cash to collect", d.cod_amount_minor ? money(d.cod_amount_minor) : undefined], ["GSTIN of the buyer", d.buyer_gstin || undefined], ["Store", d.channel_name], ["Placed", time(d.placed_at)], ["Tags", d.tags.join(", ") || undefined], ["Note", d.notes || undefined]]} /></Card>
       <Card title="Shipments">{d.shipments.length ? <table className="mini"><tbody>{d.shipments.map((s: Row) => <tr key={s.id}><td><Link href={`/shipments?id=${s.id}`}>{s.number}</Link><TestTag on={s.is_test} />{s.direction === "reverse" && <small>Return</small>}</td><td className="mono">{s.awb_numbers.join(", ") || "–"}</td><td>{s.courier_name ?? "–"}</td><td><Chip s={s.status} /></td></tr>)}</tbody></table> : <p className="muted">Nothing is shipped yet.</p>}</Card>
       {d.customer && <Card title="Buyer" actions={write && <Act kind={d.customer.is_blocked ? "plain" : "danger"} small ask={d.customer.is_blocked ? "New orders of this buyer will be treated normally again." : "New orders of this buyer will be put on hold."} run={() => api(`customers/${d.customer.id}/block`, "POST", { blocked: !d.customer.is_blocked })}>{d.customer.is_blocked ? "Unblock" : "Block buyer"}</Act>}><KV items={[["Orders", d.customer.order_count], ["RTO", d.customer.rto_count], ["Blocked", d.customer.is_blocked ? "Yes" : "No"]]} /></Card>}
       {d.risk?.length > 0 && <Card title="Risk checks">{d.risk.map((r: Row) => <div key={r.id} style={{ marginBottom: 8 }}><b>{label(r.type)}</b> <Chip s={r.label}>{label(r.label)} {pct(r.score)}</Chip><small className="muted" style={{ display: "block" }}>{(r.reasons ?? []).join(" ")}</small></div>)}<p className="muted">These are rule-based estimates from your own delivery history. A person decides.</p></Card>}
