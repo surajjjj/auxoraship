@@ -4425,7 +4425,9 @@ components:
         external_item_id:
           type: string
         sku:
-          type: string
+          type:
+          - string
+          - 'null'
         name:
           type: string
         quantity:
@@ -4439,7 +4441,9 @@ components:
         tax_minor:
           type: integer
         hsn_code:
-          type: string
+          type:
+          - string
+          - 'null'
     OrderCreate:
       type: object
       required:
@@ -4497,6 +4501,27 @@ components:
           type: array
           items:
             type: string
+        buyer_gstin:
+          type:
+          - string
+          - 'null'
+          description: GSTIN of a business buyer. It goes on the invoice and makes an e-invoice necessary.
+        customs:
+          type:
+          - object
+          - 'null'
+          description: Only for parcels to other countries. Without it the company settings count.
+          properties:
+            purpose:
+              type: string
+              enum: [sale, gift, sample, return, repair]
+            terms:
+              type: string
+              enum: [DAP, DDP]
+              description: Who pays the duty. DAP is the buyer, DDP the seller.
+            description:
+              type: string
+              maxLength: 100
     Order:
       allOf:
       - $ref: '#/components/schemas/OrderCreate'
@@ -5351,6 +5376,18 @@ components:
           type: string
         tax_rate_bp:
           type: integer
+        origin_country:
+          type:
+          - string
+          - 'null'
+          pattern: ^[A-Z]{2}$
+          description: Where it was made. Needed for parcels to other countries.
+        customs_description:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+          description: Plain English words for customs, such as "Cotton knitted T-shirt".
         skus:
           type: array
           items:
@@ -5582,6 +5619,7 @@ components:
           - channel
           - aggregator
           - courier
+          - service
           - file
           - custom
         status:

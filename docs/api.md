@@ -26,6 +26,25 @@ Panel, Settings, API keys. Send it as `Authorization: Bearer ax_…`. A **test**
    - `booking_unknown`: the courier gave no clear answer. **Do not book again.** Auxoraship checks it.
 6. `POST /labels` gives a PDF for up to 500 shipments.
 
+## Parcels to other countries
+
+Use the two-letter country in `shipping_address.country`, such as `US`. Payment must be `prepaid`. Each product needs `hsn_code`, `origin_country` and `customs_description`, and the company needs its IEC under Settings, Company. If something is missing, `POST /shipments` answers `409` with the code `customs_incomplete` and says what. The customs papers are in `GET /shipments/{id}/documents` with the type `customs`.
+
+## Business buyers
+
+Send `buyer_gstin` with the order. The invoice then shows it. If an e-invoice service is connected, the invoice also gets its IRN and QR code.
+
+## Your app for other companies (OAuth 2)
+
+For software that other companies on this server connect to. For your own company a key is enough.
+
+1. Settings, Connected apps, New app for others. Keep the client secret; it is shown once.
+2. Send the user to `https://your-domain/oauth/authorize` with `response_type=code`, `client_id`, `redirect_uri`, `scope` (separated by spaces), `state`, `code_challenge` and `code_challenge_method=S256`.
+3. The user sees what the app asks for and allows it. Your address gets `code` and `state`. The code lives for 5 minutes and works once.
+4. `POST https://your-domain/oauth/token` as a form with `grant_type=authorization_code`, `code`, `redirect_uri` and `code_verifier`, and the client ID and secret as Basic login.
+5. Use `access_token` like a key. It lives for one hour. Renew it with `grant_type=refresh_token`. **Each refresh token works once; save the new one every time.**
+6. `POST /oauth/revoke` with `token` ends the access. The company can also end it under Connected apps.
+
 ## Webhooks
 
 Panel, Webhooks, New webhook. Each message is a POST:

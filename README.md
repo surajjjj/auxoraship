@@ -29,7 +29,7 @@ Shipping platform for Indian sellers: many stores, many couriers, one panel. Man
 
 **Not there yet**
 
-- Own connectors for Magento, BigCommerce, OpenCart, PrestaShop, Wix, Amazon Seller Central, Flipkart and Meesho. Those with an open JSON API can be connected in the integration builder.
-- DTDC, XpressBees, Blue Dart, Ecom Express, India Post, DHL, FedEx and Aramex: they need the courier's official API document and an account.
-- SMS and WhatsApp to buyers (needs an approved provider), OAuth logins for other companies' apps on our API, imports by SFTP, government e-invoice numbers (IRN).
-- International shipping: currencies, countries and customs fields are in the database, but no international courier is connected.
+- No real store, courier or message account has been used. Everything is tested with answers in the shape of the official documents.
+- DTDC, XpressBees, Blue Dart and India Post directly: they need documents that only customers get. DTDC, XpressBees and Blue Dart can be used through Shipway or Shiprocket.
+- Meesho: no public API; its order file can be imported.
+- Several boxes in one international shipment, and returns from other countries.

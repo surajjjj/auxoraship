@@ -2,19 +2,58 @@
 
 ## What works today
 
+**Couriers in India**
+
 | Connector | State | What you need |
 |---|---|---|
-| Shopify | built from the official document | app from the Shopify Dev Dashboard, installed on your store |
-| WooCommerce | built from the official document | REST API key with Read/Write |
-| Delhivery | built from the official document | API token and the pickup name from Delhivery |
-| Shadowfax | built from the official document | API token |
-| Amazon Shipping | built from the official document | SP-API app and refresh token |
-| Ekart | written, but switched off | official document from Ekart; then compare and set `EKART_ENABLED=true` |
-| DTDC, XpressBees | not built | official API document; they give it only to customers |
-| Own website (Laravel and others) | works | our API, or the integration builder |
+| Delhivery | built | API token and the pickup name from Delhivery |
+| Shadowfax | built | API token |
+| Amazon Shipping | built | SP-API app and refresh token |
+| Ekart | built | client ID, API user and password from Ekart Elite |
+| Shiprocket | built | an API user made in Shiprocket. No test account exists |
+| Shipway | built | login email and licence key |
+| DTDC, XpressBees | waiting | their API document, which only customers get. Until then through Shipway or Shiprocket |
+| Blue Dart | waiting | the public document lacks the answers, the login and COD. Until then through Shipway or Shiprocket |
+| India Post | waiting | a contract, a registered IP address and the current document from the post office |
+| Ecom Express | not needed | belongs to Delhivery since 2025 |
 | Test courier | works | nothing; books only TEST numbers |
 
-"Built" means that the code follows the document and passes tests with recorded answers. **No real account has been used yet.** The first test with your key can show small differences. In the panel, "What it can do" lists each function with its source.
+**Couriers to other countries**
+
+| Connector | What you need | Limits |
+|---|---|---|
+| FedEx | API key, secret, account number | one box for each shipment |
+| DHL Express | MyDHL API key and secret, account number | one box; no cancellation by API |
+| Aramex | user, password, account number, PIN, entity | one box; prices from your rate card (zone INT); no cancellation by API; only clear tracking updates change the status |
+
+**Stores**
+
+| Connector | What you need |
+|---|---|
+| Shopify | app from the Shopify Dev Dashboard, installed on your store |
+| WooCommerce | REST API key with Read/Write |
+| Magento | integration access token with Sales |
+| BigCommerce | store-level API account with Orders: modify |
+| PrestaShop | webservice key, version 8 or 9 |
+| OpenCart | version 4.1 or later and our extension from `/downloads/auxoraship.ocmod.zip`; tried on a real OpenCart 4.1.0.4 |
+| Wix | API key with Manage Orders, and the site ID |
+| Amazon marketplace | SP-API app authorised for the seller account; only orders you ship yourself |
+| Flipkart | self-access application; only Self Ship |
+| Meesho | no public API. Import the order file |
+| Own website | our API, or the integration builder |
+
+**Services**
+
+| Connector | What it does | What you need |
+|---|---|---|
+| MSG91 | SMS to buyers | sender ID and texts approved under DLT |
+| WhatsApp Cloud API | WhatsApp to buyers | number, permanent token, texts approved by Meta |
+| ClearTax | e-invoice number (IRN) and QR code | API address and token from ClearTax |
+| SFTP folder | reads order, product and stock files every 5 minutes | server, user, key or password |
+
+"Built" means that the code follows the official document and passes tests with recorded answers. **No real account has been used yet.** The first test with your key can show small differences. In the panel, "What it can do" lists each function with its source.
+
+**Shipway and Shiprocket:** after the login test, every courier that is active there becomes a service here. The list is renewed at each login test. A courier that is gone there is switched off here.
 
 ## First real courier account
 

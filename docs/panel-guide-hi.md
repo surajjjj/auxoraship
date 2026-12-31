@@ -6,7 +6,7 @@
 
 1. **Warehouse, New warehouse:** जहाँ से parcel जाता है, उसका पूरा address और phone।
 2. **Inventory, Products:** हर SKU का weight और size भरें। गलत weight से courier बाद में extra charge लगाता है।
-3. **Integrations, Add new:** store (Shopify, WooCommerce) और courier जोड़ें। अपनी website के लिए **Settings, API keys**।
+3. **Integrations, Add new:** store (Shopify, WooCommerce, Magento, Amazon, Flipkart वगैरह) और courier जोड़ें। अपनी website के लिए **Settings, API keys**।
 4. **Settings, Company:** GSTIN और legal name। Invoice के लिए ज़रूरी है।
 5. **Settings, Shipping:** default box, label का paper size, और courier चुनने में price, speed, delivery record, RTO का वज़न।
 6. **Team, Invite:** staff को role के साथ बुलाएँ। Packing वाले को Warehouse role दें, उसे पैसों का हिसाब नहीं दिखेगा।
@@ -44,6 +44,28 @@ Courier key आने तक **Test courier** से पूरा काम स�
 **Automation** में तैयार ideas हैं, जैसे बड़े COD order रोकना या सही order अपने आप book करना। नया rule तब तक draft रहता है जब तक आप **Switch on** न करें। **What ran** में हर rule का नतीजा दिखता है।
 
 **AI analytics** में सवाल लिखें, जैसे "आज के ऑर्डर" या "RTO rate by courier last 30 days"। जवाब आपके ही records से गिना जाता है। Risk score सिर्फ सलाह है।
+
+## Shipway और Shiprocket
+
+इनमें से कोई account जोड़ते ही उसके अंदर के सारे couriers (जैसे DTDC, XpressBees, Blue Dart) panel में अलग-अलग service बनकर आ जाते हैं। जो नहीं चाहिए उसे **Couriers, Courier services, Edit** में बंद कर दें। Shiprocket में test account नहीं होता, इसलिए पहला parcel असली होगा।
+
+## विदेश भेजना
+
+1. **Settings, Company, Parcels to other countries:** IEC और LUT number भरें। Duty कौन देगा, यह भी चुनें: खरीदार (DAP) या आप (DDP)।
+2. **Inventory, Products:** हर product में HSN code, Made in और customs के लिए सीधा English नाम भरें।
+3. FedEx, DHL या Aramex जोड़ें। Aramex की price के लिए अपनी **rate card** डालें।
+4. Order prepaid होना चाहिए, और एक shipment में एक ही box। Label के साथ customs के papers भी बनते हैं।
+
+DHL और Aramex में booking को panel से cancel नहीं कर सकते, उनकी अपनी site या office से करना होगा।
+
+## खरीदार को SMS और WhatsApp
+
+**Integrations** में MSG91 या WhatsApp जोड़ें, फिर **Settings, Messages to buyers** में हर मौके का मंज़ूर हुआ template चुनें। बिना मंज़ूरी वाला text नहीं जाता।
+
+## E-invoice और SFTP
+
+- **ClearTax** जोड़ने पर business खरीदार और विदेश के invoice पर IRN और QR code आता है। Business खरीदार का GSTIN order में भरें।
+- **SFTP folder** जोड़ने पर order, product या stock की file हर 5 मिनट में अपने आप पढ़ी जाती है।
 
 ## सुरक्षा
 
